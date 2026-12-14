@@ -1,0 +1,16 @@
+__pycache__/
+.DS_Store
+*.pyc
+vault/_系统/缓存/
+vault/_系统/数据/
+vault/_系统/配置.toml
+vault/_系统/录音/文字稿/
+vault/_系统/录音/音频/
+vault/_系统/录音/已整理.json
+vault/.agents/
+vault/.claude/
+vault/.obsidian/workspace*.json
+.uv-cache/
+vault/_系统/录音/已转写.json
+vault/_系统/录音/失败/
+.ruff_cache/

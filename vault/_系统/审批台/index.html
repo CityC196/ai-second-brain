@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>审批台</title>
+<script src="d3.min.js"></script>
+<script>window.d3 || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"><\/script>')</script>
+<script src="shim.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&display=swap">
+<style>
+/* 版式：三个页签。复盘（每天要你看、要你定、要你说的都在这里，按 1-2-3-4 往下走）/ 我的思考（你的知识：话题网络图 → 问题树 → 问题页）/ 待办（要去做的事）。
+   写的、点的先存成草稿；页面底部一个「提交」按钮，提交了助手才处理。 */
+:root{
+  --bg:#F6F6F3; --surface:#FFFFFF; --sunk:#EEEEE9; --fg:#1C2128; --muted:#5E6670; --line:#E1E1DA;
+  --accent:#2F5D9E; --accent-soft:#E6EDF7;
+  --good:#1F7A57; --good-soft:#E2F2EA;
+  --bad:#B3402E; --bad-soft:#F8E7E3;
+  --warn:#946210; --warn-soft:#F6EEDC;
+  --you:#6B3FA0; --you-soft:#F0E9F8;
+  --gbg:#F4F4F2; --gbg2:#FCFCFB;
+  --display:"Noto Serif SC","Songti SC","STSong",serif;
+  --body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121417; --surface:#1A1E23; --sunk:#16191D; --fg:#E6E8EB; --muted:#A4ABB4; --line:#2B3038;
+  --accent:#86ACE8; --accent-soft:#1C2A3E; --good:#5CC79A; --good-soft:#163026;
+  --bad:#EE8A78; --bad-soft:#3A201C; --warn:#E3B660; --warn-soft:#342A17; --you:#BBA2E8; --you-soft:#2A2240; --gbg:#121417; --gbg2:#1C2026; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121417; --surface:#1A1E23; --sunk:#16191D; --fg:#E6E8EB; --muted:#A4ABB4; --line:#2B3038;
+  --accent:#86ACE8; --accent-soft:#1C2A3E; --good:#5CC79A; --good-soft:#163026;
+  --bad:#EE8A78; --bad-soft:#3A201C; --warn:#E3B660; --warn-soft:#342A17; --you:#BBA2E8; --you-soft:#2A2240; --gbg:#121417; --gbg2:#1C2026; color-scheme:dark}
+
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.75;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;padding-block:12px 96px;display:flex;flex-direction:column;gap:22px}
+body.wide .wrap{max-width:1240px}
+h1,h2,h3,h4{margin:0;line-height:1.4;text-wrap:balance}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+q{quotes:"「" "」"}
+.muted{color:var(--muted)} .small{font-size:14px}
+
+/* 顶栏 */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:flex;flex-direction:column;gap:10px}
+.title-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.title-row h1{font-family:var(--display);font-size:22px;font-weight:900}
+.status{display:none}
+.tabs{display:flex;gap:4px;background:var(--sunk);border-radius:12px;padding:4px;overflow-x:auto}
+.tab{flex:1;min-width:max-content;border:0;background:none;border-radius:9px;padding:6px 12px;font-size:15px;display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:700}
+a.tab{color:inherit;text-decoration:none}
+.badge{font-size:12px;min-width:1.6em;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--surface);line-height:1.6;text-align:center;font-weight:500}
+
+/* 通用 */
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sec-title h2{font-family:var(--display);font-size:21px;font-weight:600}
+.sec-title h3{font-size:16px}
+.sec-title span{font-size:13px;color:var(--muted)}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:20px;text-align:center;color:var(--muted);font-size:15px}
+.notice{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:14px}
+.tag{display:inline-block;font-size:12px;line-height:1.7;padding:0 8px;border-radius:999px;background:var(--sunk);color:var(--muted);font-weight:500;white-space:nowrap}
+.t-acc{background:var(--accent-soft);color:var(--accent)} .t-good{background:var(--good-soft);color:var(--good)}
+.t-bad{background:var(--bad-soft);color:var(--bad)} .t-warn{background:var(--warn-soft);color:var(--warn)} .t-you{background:var(--you-soft);color:var(--you)}
+.linkbtn{border:0;background:none;color:var(--accent);padding:0;font-size:14px;align-self:flex-start;text-align:left}
+.linkbtn.inline{font-size:13px;display:inline}
+.toggle{display:flex;justify-content:flex-end}
+textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;resize:vertical;min-height:2.6em;line-height:1.6}
+.saved{font-size:12px;color:var(--muted);min-height:1em}
+.opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opt{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:14px}
+.opt:hover{border-color:var(--muted)}
+.opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.opt.good[aria-pressed="true"]{background:var(--good);border-color:var(--good)}
+.primary{border:0;background:var(--fg);color:var(--bg);border-radius:12px;padding:9px 18px;font-size:15px;font-weight:700}
+.primary[aria-pressed="true"]{background:var(--good)}
+.applied{font-size:14px;color:var(--good)}
+
+
+/* 提交栏 */
+.wrap{padding-bottom:140px}
+.submitbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;justify-content:center;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.sbin{pointer-events:auto;max-width:760px;width:100%;box-sizing:border-box;background:var(--fg);color:var(--bg);border-radius:16px;padding:12px 14px 12px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.sbin .msg{flex:1;font-size:14px;line-height:1.5}
+.sbin .msg b{font-size:15px}
+.sbin button{border:0;background:var(--bg);color:var(--fg);border-radius:11px;padding:9px 16px;font-size:15px;font-weight:700;white-space:nowrap}
+.sbin.wait{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.state{font-size:12px;font-weight:500;border-radius:999px;padding:0 8px;line-height:1.8;white-space:nowrap}
+.st-draft{background:var(--warn-soft);color:var(--warn)} .st-sent{background:var(--accent-soft);color:var(--accent)} .st-done{background:var(--good-soft);color:var(--good)}
+.rowend{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* 复盘：一步一步 */
+.step{display:flex;flex-direction:column;gap:10px}
+.stephead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.stephead .no{font-family:var(--display);font-size:15px;font-weight:900;color:var(--surface);background:var(--fg);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;flex:none;transform:translateY(-2px)}
+.stephead h2{font-family:var(--display);font-size:21px;font-weight:600}
+.stephead span.hint{font-size:14px;color:var(--muted)}
+.subh{font-size:14px;font-weight:700;color:var(--muted);padding-top:4px}
+
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.day{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 12px;font-size:13px}
+.day[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.did{background:var(--surface);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:4px}
+.did li{font-size:15px}
+.did ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:2px}
+.talk{background:var(--surface);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.talk h4{font-size:16px;font-weight:700;line-height:1.5}
+.talk ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.talk .open{font-size:14px;color:var(--warn)}
+.say{background:var(--you-soft);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.say label{font-weight:700;font-size:16px;color:var(--you)}
+.say p{font-size:14px;color:var(--muted)}
+.say textarea{min-height:8em}
+.sayrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mic{border:1px solid var(--you);background:var(--surface);color:var(--you);border-radius:999px;padding:4px 14px;font-size:14px;font-weight:500}
+.mic.on{background:var(--you);color:var(--surface)}
+.partial{font-size:14px;color:var(--muted);font-style:italic}
+
+/* 条目 */
+.item{background:var(--surface);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.item h4{font-size:16px;font-weight:600;line-height:1.5}
+.item .note{font-size:14px;color:var(--muted)}
+.item ul{margin:0;padding-left:1.1em;font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+
+/* 我的思考：话题网络图 */
+.mapwrap{background:var(--surface);border-radius:20px;padding:6px 6px 2px;display:flex;flex-direction:column}
+.net{display:block;width:100%;height:auto}
+.nlink{fill:none;stroke:var(--muted);opacity:.3;transition:opacity .15s}
+.lpill circle{fill:var(--surface);stroke:var(--line)}
+.lpill text{font-size:11px;fill:var(--muted);font-weight:500}
+.net.focus .nlink{opacity:.07}.net.focus .lpill{opacity:.15}
+.net.focus .nlink.hl{opacity:.8}.net.focus .lpill.hl{opacity:1}
+.net.focus .tnode{opacity:.3}.net.focus .tnode.hl{opacity:1}
+.tnode{cursor:pointer;transition:opacity .15s}
+.tnode:focus{outline:none}
+.tnode .shape{fill:var(--surface);stroke-width:2.5}
+.tnode:hover .shape,.tnode:focus-visible .shape{stroke-width:4}
+.tnode .ml{stroke:var(--muted);stroke-width:1;opacity:.4;fill:none}
+.tnode .md.off{fill:var(--surface);stroke:var(--muted);stroke-width:1}
+.tnode .nm{font-size:15px;font-weight:700;fill:var(--fg)}
+.tnode .sb{font-size:12px;fill:var(--muted)}
+.tnode .nm,.tnode .sb{paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+.s0{stroke:#3B6FB6}.s1{stroke:#2A8A63}.s2{stroke:#A8721A}.s3{stroke:#7A4DB0}.s4{stroke:#C0503B}.s5{stroke:#55788A}
+.f0{fill:#3B6FB6}.f1{fill:#2A8A63}.f2{fill:#A8721A}.f3{fill:#7A4DB0}.f4{fill:#C0503B}.f5{fill:#55788A}
+.maplegend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--muted);padding:2px 12px 10px}
+.maplegend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.maplegend i.on{background:var(--muted)}.maplegend i.off{border:1px solid var(--muted);box-sizing:border-box}
+
+/* 我的思考：关系图（像 Obsidian 的关系图谱） */
+.thinkhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.thinkhead h2{font-family:var(--display);font-size:22px;font-weight:600}
+.seg{display:flex;gap:4px;background:var(--sunk);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;border-radius:8px;padding:4px 18px;font-size:15px}
+.seg button[aria-pressed="true"]{background:var(--surface);font-weight:700}
+.graphbox{background:var(--surface);border-radius:20px;overflow:hidden}
+.graph{display:block;width:100%;height:auto;max-height:82vh;cursor:grab;touch-action:none}
+.gl{stroke:var(--muted);stroke-width:1;opacity:.45}
+.gl.rel{stroke-dasharray:4 4}
+.gl.cross{stroke:#C0503B;stroke-width:1.4;opacity:.6;stroke-dasharray:5 4}
+.gn circle{stroke:var(--surface);stroke-width:2}
+.gn.stage circle{fill:var(--surface);stroke-width:2.5}
+.gn.root circle{stroke:var(--fg);stroke-width:2}
+.gn.open circle{stroke:var(--fg);stroke-width:3}
+.gt{font-size:12.5px;fill:var(--fg);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.gn.root .gt{font-size:14px;font-weight:700}
+.gn.stage .gt{font-size:12px;font-weight:700}
+.graph.focus .gn{opacity:.2}.graph.focus .gn.hl{opacity:1}
+.graph.focus .gl{opacity:.06}.graph.focus .gl.hl{opacity:.9}
+.chip.mini.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+.relbtn{cursor:pointer}
+.relbtn rect{fill:var(--surface);stroke:var(--fg);stroke-width:1.5}
+.relbtn:hover rect,.relbtn:focus-visible rect{fill:var(--fg)}
+.relbtn text{font-size:14px;fill:var(--fg);font-weight:700}
+.relbtn:hover text,.relbtn:focus-visible text{fill:var(--surface)}
+.relbtn:focus{outline:none}
+.relpair{background:var(--surface);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.relq{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.relx{font-size:16px;font-weight:700}
+.relwhy{font-size:15px}
+.tnode .shape{fill:var(--surface);stroke-width:3}
+.maparea{fill:none;stroke-width:1.5;stroke-dasharray:4 7;opacity:.4}
+.tl2{fill:none;stroke-width:1.6;opacity:.45}
+.fn{cursor:pointer}
+.fn circle{stroke:var(--surface);stroke-width:2.5}
+.fn:hover circle,.fn.open circle,.fn:focus-visible circle{stroke:var(--fg)}
+.fn:focus{outline:none}
+.ft{font-size:16px;fill:var(--fg);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+.fn.root .ft{font-size:18px;font-weight:700}
+.topicname{font-family:var(--display);font-size:30px;font-weight:600}
+.lpill rect{fill:var(--surface);stroke:var(--line)}
+.lpill text{font-size:17px;fill:var(--fg);font-weight:500}
+
+/* 我的思考：树（卡片是普通的网页方块） */
+.treestage{position:relative}
+.treelines{position:absolute;left:0;top:0;pointer-events:none}
+.tcard,.treemeasure .tcard{width:300px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.treestage .tcard{position:absolute;cursor:pointer}
+.treestage .tcard:hover,.treestage .tcard:focus-visible{border-color:var(--accent);outline:none}
+.tcard.open{border:2px solid var(--accent)}
+.tcard.root{border:2px solid var(--fg)}
+.tq{font-size:16px;font-weight:700;line-height:1.5;word-break:break-word}
+.tcard.root .tq{font-size:17px}
+.tview{font-size:15px;line-height:1.6;word-break:break-word}
+.tcross{font-size:14px;font-weight:500;color:#A8452F}
+.treemeasure{position:absolute;left:-9999px;top:0;visibility:hidden}
+/* 我的思考：树 */
+.treehead{display:flex;flex-direction:column;gap:4px}
+.treehead h2{font-family:var(--display);font-size:22px;font-weight:600}
+.conn{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 12px;font-size:14px;text-align:left;display:flex;flex-direction:column;gap:2px;max-width:100%}
+.chip:hover{border-color:var(--accent)}
+.chip .why{font-size:12px;color:var(--muted)}
+.chip.mini{padding:2px 10px;font-size:13px;flex-direction:row;border-radius:999px}
+.treebox{background:var(--sunk);border-radius:18px;overflow:auto;max-height:76vh}
+.tree{display:block}
+.tl{fill:none;stroke:var(--muted);stroke-width:1.3;opacity:.4}
+.tn{cursor:pointer}
+.tn .card-bg{fill:var(--surface);stroke:var(--line);stroke-width:1;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.06))}
+.tn:hover .card-bg{stroke:var(--accent)}
+.tn.open .card-bg{stroke:var(--accent);stroke-width:2.2}
+.tn .bar{fill:var(--you)}
+.tn.said .card-bg{fill:var(--you-soft);stroke:transparent}
+.tn .tt{font-size:13.5px;fill:var(--fg)}
+.tn .tt.root{font-weight:700}
+.tn .tv{font-size:12.5px;fill:var(--fg)}
+.tstage rect{fill:var(--you-soft);stroke:var(--you);stroke-width:1.5}
+.tstage text{font-size:13px;fill:var(--you);font-weight:700}
+.tn.said .tb{fill:var(--you);font-weight:700}
+
+/* 问题面板 */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.18);display:flex;justify-content:flex-end}
+.panel{background:var(--bg);width:min(560px,100%);height:100%;overflow:auto;box-sizing:border-box;
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) 18px;
+  display:flex;flex-direction:column;gap:16px;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.pnav{display:flex;justify-content:space-between;align-items:center}
+.path{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font-size:14px}
+.qtitle{font-family:var(--display);font-size:24px;font-weight:600;line-height:1.45}
+.nowans{background:var(--you-soft);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.nowans .lab,.glabel{font-size:13px;font-weight:700;letter-spacing:.04em}
+.nowans .lab{color:var(--you)}
+.glabel{color:var(--muted)}
+.nowans .txt{font-size:16px;font-weight:500;line-height:1.6}
+.nowans .none{font-size:15px;color:var(--muted)}
+.tline{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--you-soft);margin-left:6px}
+.tev{position:relative;padding:0 0 14px 18px;display:flex;flex-direction:column;gap:2px}
+.tev::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--you)}
+.tev .when{font-size:13px;color:var(--you);font-weight:700}
+.tev .v{font-size:15px}
+.tev .meta{font-size:13px;color:var(--muted)}
+.ref{background:var(--surface);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.ref .c{font-size:15px}
+.ref .ctx{font-size:14px;margin:0;line-height:1.6}
+.ref ul.ctx{padding-left:1.1em}
+.ref .src{font-size:13px;color:var(--muted)}
+.quote{border-left:3px solid var(--line);padding:2px 0 2px 12px;font-size:14px;line-height:1.75;display:flex;flex-direction:column;gap:6px}
+.quote p{margin:0}
+.quote .qsrc{font-size:13px}
+.mine{display:flex;flex-direction:column;gap:6px}
+.mine label{font-weight:700;font-size:15px;color:var(--you)}
+
+
+/* 我的思考：关系图（照 Obsidian 关系图谱） */
+.gbox{display:flex;flex-direction:column;gap:12px}
+.gwrap{background:var(--gbg);border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -18px rgba(0,0,0,.18)}
+.gcanvas{display:block;touch-action:none;cursor:grab}
+.gsvg{display:block;touch-action:none;cursor:grab}
+.gsvg:active{cursor:grabbing}
+.ge{stroke-linecap:round}
+.ge.tree{stroke-width:1.3;opacity:.45}
+.ge.rel{stroke:var(--fg);stroke-width:1.6;opacity:.6;cursor:help}
+.ge.rt-you{stroke:var(--you);stroke-width:2.6;opacity:.85}
+.ge.rt-same{stroke-width:2.2}
+.ge.rt-ask{stroke-dasharray:8 5}
+.ge.rt-struct{stroke-dasharray:2 5}
+.ge.rt-pre,.ge.rt-ex{stroke-dasharray:10 4 2 4;opacity:.45}
+.gn{cursor:pointer}
+.gn .dot{stroke:var(--surface);stroke-width:1.5;transition:r .15s}
+.gn .halo{fill:none;stroke-width:1.5;opacity:.5}
+.gn:focus{outline:none}
+.gn:focus-visible .dot,.gn.sel .dot{stroke:var(--fg);stroke-width:2.5}
+.gt{font-size:12px;fill:var(--fg);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;pointer-events:none;opacity:0;transition:opacity .15s}
+.gn.root .gt{font-size:14px;font-weight:700;opacity:1}
+.gsvg.near .gt,.gn.sel .gt,.gn:hover .gt{opacity:1}
+.gsvg.hov .gn,.gsvg.hov .ge{opacity:.12}
+.gsvg.hov .gn.hl,.gsvg.hov .ge.hl{opacity:1}
+.gsvg.hov .gn.hl .gt{opacity:1}
+.gn.dim,.ge.dim{opacity:.1}
+.glegend{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 14px;font-size:14px}
+.gchip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.gchip .gcount{font-variant-numeric:tabular-nums;font-weight:700}
+.gchip .garrow{font-weight:700}
+.gchip:hover{border-color:var(--fg)}
+.gchip.on{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.gchip.go{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
+.gchip.ghost{margin-left:auto}
+.gkey{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px}
+.gkey span{display:inline-flex;align-items:center;gap:8px}
+.gkey b{display:inline-block;width:26px;height:0;border-top:2px solid var(--fg)}
+.gkey b.k-tree{opacity:.45}
+.gkey b.kb{opacity:.7}
+.gkey b.rt-you{border-top:3px solid var(--you);opacity:1}
+.gkey b.rt-same{border-top-width:3px}
+.gkey b.rt-ask{border-top-style:dashed}
+.gkey b.rt-struct{border-top-style:dotted}
+.gkey b.rt-pre,.gkey b.rt-ex{border-top-style:dashed;opacity:.45}
+@media (prefers-reduced-motion:reduce){.gt,.gn .dot{transition:none}}
+
+/* 给人看的页面不放灰色注释小字：说明类小字删掉，剩下的文字一律用正文颜色 */
+.saved,.partial:empty,.stephead .hint,.maplegend{display:none}
+.muted,.sec-title span,.swho,.src,.ref .src,.item .note,.item ul,.chip .why,.empty,.glabel,.tev .meta,.nowans .sub,.nowans .none,.partial,.did li,.talk ul,.path{color:var(--fg)}
+.tn .tb,.tnode .sb,.lpill text{fill:var(--fg)}
+.tn .tb{font-size:12px}
+@media (prefers-reduced-motion:reduce){.tnode,.nlink{transition:none}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="title-row"><h1>审批台</h1><span class="status"><span id="status">正在连接…</span> </span></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-today">复盘 <span class="badge" id="b-today" hidden></span></button>
+      <button class="tab" role="tab" id="tab-think">我的思考</button>
+      <button class="tab" role="tab" id="tab-todos">待办 <span class="badge" id="b-todos" hidden></span></button>
+      <a class="tab" role="tab" id="tab-upload" href="upload">上传</a>
+    </nav>
+  </header>
+  <div id="notice" class="notice" hidden></div>
+  <main id="main" style="display:flex;flex-direction:column;gap:28px"></main>
+</div>
+<div class="submitbar" id="submitbar" aria-live="polite"></div>
+
+<script>
+(function(){
+  const S = {days:{}, decisions:{}, items:{}, todos:{}, thinking:{}, meta:null,
+             tab:"today", day:null, topic:null, inTree:false, openQ:null, more:new Set(), showDone:false, db:null, dict:null, ready:false, scroll:{}, cfg:{name:"AI", time:"00:30"}};
+  try{ const t = localStorage.getItem("tab4"); if(t) S.tab = t; }catch(e){}
+
+  function el(tag, attrs, ...kids){
+    const n = document.createElement(tag);
+    if(attrs) for(const k in attrs){ const v = attrs[k]; if(v == null || v === false) continue;
+      if(k === "class") n.className = v; else if(k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? "" : v); }
+    for(const k of kids.flat()){ if(k == null || k === false) continue; n.append(k instanceof Node ? k : document.createTextNode(String(k))); }
+    return n;
+  }
+  const D = id => S.decisions[id] || {};
+  const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  // 助手的称呼和每日整理的时间从 _系统/配置.toml 读；称呼拼进句子时，英文名和汉字之间加空格
+  const AI = () => S.cfg.name;
+  const mix = (...parts) => parts.map(String).reduce((s, p) => { const w = c => /[A-Za-z0-9]/.test(c), h = c => /[\u3400-\u9fff]/.test(c), a = s.slice(-1), b = p.charAt(0);
+    return s + (s && ((w(a) && h(b)) || (h(a) && w(b))) ? " " : "") + p; }, "");
+  const hm = () => { const [h, m] = S.cfg.time.split(":"); return Number(h) + ":" + m; };
+  const tonight = () => { const h = Number(S.cfg.time.split(":")[0]); return (h < 6 || h >= 18 ? "今晚 " : "") + hm(); };
+
+  // ---------- 保存：先存草稿，提交了助手才处理 ----------
+  // 每个决定存在 decisions/<编号>：submitted=false 是草稿；点底部「提交」后 submitted=true；助手处理完写 applied=true 和 applied_note。
+  const queues = {}, timers = {}, commits = {};
+  function save(id, patch, st, keepState){
+    // 已有的文档只合并改动的字段（update），不整份覆盖：页面上的旧状态不会盖掉助手刚写的「已处理」
+    const exists = !!S.decisions[id];
+    const delta = Object.assign({}, keepState ? {} : {submitted:false, applied:false}, patch, {updated_at:new Date().toISOString()});
+    const cur = Object.assign({}, D(id), delta);
+    S.decisions[id] = cur;
+    if(!S.db){ notice("现在连不上数据，改动没有保存。"); return Promise.resolve(); }
+    const run = () => (exists ? S.db.collection("decisions").doc(id).update(delta) : S.db.collection("decisions").doc(id).set(cur)).then(() => { if(st) st.textContent = "草稿已存"; }).catch(() => { if(st) st.textContent = "没存上，请再试一次"; });
+    queues[id] = (queues[id] || Promise.resolve()).then(run, run);
+    counts(); bar();
+    return queues[id];
+  }
+  function notice(t){ const n = document.getElementById("notice"); n.textContent = t; n.hidden = !t; }
+  const hasContent = d => !!(d.decision || (d.comment||"").trim() || (d.text||"").trim() || d.done || d.handoff || d.seen || (d.design_note||"").trim());
+  const drafts = () => Object.keys(S.decisions).filter(id => { const d = S.decisions[id]; return d.submitted !== true && !d.applied && hasContent(d); });
+  const waiting = () => Object.keys(S.decisions).filter(id => { const d = S.decisions[id]; return d.submitted === true && !d.applied; });
+  function stateTag(id){
+    const d = D(id);
+    if(d.applied && d.applied_note) return el("span",{class:"state st-done"}, "✓ 已处理");
+    if(d.submitted === true && !d.applied) return el("span",{class:"state st-sent"}, mix("已提交，等", AI(), "处理"));
+    if(d.submitted !== true && !d.applied && hasContent(d)) return el("span",{class:"state st-draft"}, "草稿，还没提交");
+    return null;
+  }
+  // 一个会自动存草稿的输入框；extra 是一起存的固定字段
+  function field(id, key, ph, rows, extra){
+    const st = el("span",{class:"saved"}), ta = el("textarea",{id:"f-" + id + "-" + key, rows:String(rows || 2), placeholder:ph});
+    ta.value = D(id)[key] || "";
+    const commit = now => { const v = ta.value; clearTimeout(timers[id + key]);
+      const go = () => { if((D(id)[key] || "") !== v) return save(id, Object.assign({}, extra || {}, {[key]:v}), st); st.textContent = ""; return Promise.resolve(); };
+      if(now) return go(); timers[id + key] = setTimeout(go, 700); };
+    ta.addEventListener("input", () => { st.textContent = "正在存草稿…"; commit(); });
+    commits[id + key] = () => commit(true);
+    return {ta, st};
+  }
+  async function submitAll(){
+    await Promise.all(Object.values(commits).map(f => f && f()));
+    const ids = drafts(), at = new Date().toISOString();
+    S.lastSubmit = {n: ids.length, at};
+    // 这次交的候选出自哪几天（观点的「这批看完了」从编号里取日子）
+    const touched = new Set(ids.map(id => id.startsWith("G-batch-") ? id.slice(8) : S.items[id] && S.items[id].day).filter(Boolean));
+    await Promise.all(ids.map(id => save(id, {submitted:true, submitted_at:at}, null, true)));
+    // 那天出的候选都定完了，就算审批过，自动收起
+    const doneDays = [...touched].filter(k => S.days[k] && !dayDone(k) && !Object.values(S.items).some(i => i.day === k && pending(i)));
+    await Promise.all(doneDays.map(k => save("say-" + k, {kind:"say", date:k, seen:true, submitted:true, submitted_at:at}, null, true)));
+    render();
+  }
+
+  function bar(){
+    const b = document.getElementById("submitbar"); if(!b) return;
+    b.textContent = "";
+    if(!S.ready) return;
+    const n = drafts().length, w = waiting().length;
+    if(n) b.append(el("div",{class:"sbin"}, el("p",{class:"msg"}, el("b",null, mix("你写了、点了 " + n + " 处，还没交给", AI()))),
+      el("button",{onclick:() => submitAll()}, mix("提交给", AI()))));
+    else b.append(el("div",{class:"sbin wait"}, el("p",{class:"msg"}, el("b",null, w ? "已提交 " + w + " 处，" + tonight() + " 处理；" + mix("急的话跟", AI(), "说「处理审批台」") : "没有要提交的"))));
+  }
+
+  // ---------- 语音输入 ----------
+  let dictTarget = null;
+  function mic(ta, partialEl){
+    if(!S.dict) return null;
+    const on = dictTarget === ta.id;
+    return el("button",{class:"mic" + (on ? " on" : ""), onclick:() => {
+      if(dictTarget === ta.id){ S.dict.stop().catch(() => {}); return; }
+      dictTarget = ta.id; S.partialId = partialEl.id;
+      S.dict.start().catch(e => { dictTarget = null; if(e && e.code === "not_granted") S.dict = null; render(); });
+      render();
+    }}, on ? "■ 停止" : "🎙 说");
+  }
+  function hookDictation(d){
+    d.onPartial(({text}) => { const p = document.getElementById(S.partialId); if(p) p.textContent = text; });
+    d.onFinal(({text}) => { const ta = dictTarget && document.getElementById(dictTarget); if(!ta || !text) return;
+      ta.value = ta.value + text; ta.dispatchEvent(new Event("input"));
+      const p = document.getElementById(S.partialId); if(p) p.textContent = ""; });
+    d.onState(({state}) => { if(state === "idle"){ dictTarget = null; render(); } });
+  }
+
+  // ---------- 数据 ----------
+  const itemsOf = sec => Object.values(S.items).filter(i => i.section === sec).sort((a,b) => (a.order||0)-(b.order||0));
+  const open = i => !D(i.id).applied;
+  const todoActive = t => t.cat !== "done" && t.cat !== "long" && !D(t.id).done;
+  const G = () => S.thinking.graph || null;
+  const node = id => { const g = G(); return g && g.nodes ? g.nodes[id] : null; };
+  const page = id => S.thinking[id] || null;
+  function children(id){ const g = G(); if(!g) return []; return Object.keys(g.nodes).filter(x => g.nodes[x].parent === id).sort((a, b) => ((g.nodes[a].order || 0) - (g.nodes[b].order || 0)) || a.localeCompare(b)); }
+  function ancestors(id){ const out = []; let n = node(id), k = 0; while(n && n.parent && k++ < 20){ out.unshift(n.parent); n = node(n.parent); } return out; }
+  function relatedOf(id){ const g = G(); if(!g) return []; return (g.related||[]).filter(r => r.a === id || r.b === id).map(r => ({id: r.a === id ? r.b : r.a, why:r.why, type:r.type || ""})); }
+  const inTopic = t => { const g = G(); return Object.keys(g.nodes).filter(id => g.nodes[id].topic === t.id); };
+  // 说过看法：这一页有时间轴，或者「我现在怎么看」不是空的（比如对整个话题说的）
+  function topicLinks(g){
+    const w = {}, why = {};
+    (g.related||[]).forEach(r => { const a = node(r.a), b = node(r.b); if(a && b && a.topic !== b.topic){ const k = [a.topic, b.topic].sort().join("|"); w[k] = (w[k] || 0) + 1; (why[k] = why[k] || []).push(r.why || ""); } });
+    return Object.keys(w).map(k => { const [a, b] = k.split("|"); return {a, b, w:w[k], why:why[k]}; });
+  }
+  // 看过的日子收起来：这天的看法已提交，或点了「这天看完了」（seen）。「显示已处理的」打开时全部列出。
+  const dayDone = k => { const d = D("say-" + k); return d.submitted === true || !!d.seen; };
+  const dayList = () => Object.keys(S.days).sort().reverse().filter(k => S.showDone || !dayDone(k));
+  // 候选按天分开：每条候选带 day（出自哪天的事），只出现在那天的页面里；
+  // 出自已收起的日子、还没有页面的日子、或没写 day 的，归到最后一个「更早没定的」页面。
+  const EARLY = "early";
+  const batched = id => Object.keys(S.decisions).some(k => k.startsWith("G-batch") && D(k).done && (D(k).ids||[]).includes(id));
+  const pending = i => open(i) && !batched(i.id) && !(i.section === "要问你的" ? D(i.id).comment : D(i.id).decision);
+  const onDay = (i, k) => k === EARLY ? !dayList().includes(i.day) : i.day === k;
+  const dayTabs = () => { const days = dayList(); return Object.values(S.items).some(i => onDay(i, EARLY) && (S.showDone || open(i))) ? days.concat([EARLY]) : days; };
+  const itemsHere = sec => itemsOf(sec).filter(i => !S.day || onDay(i, S.day));
+  const dayLabel = k => k === EARLY ? "更早没定的" : k.slice(5).replace("-", "月") + "日";
+
+  function stats(){
+    return {
+      prac: ["做法候选", "话题候选", "知识候选", "观点候选"].reduce((n, s) => n + itemsOf(s).filter(i => open(i) && !D(i.id).decision && !batched(i.id)).length, 0),
+      tCand: itemsOf("待办候选").filter(i => open(i) && !D(i.id).decision).length,
+      todos: Object.values(S.todos).filter(todoActive).length,
+      ask: itemsOf("要问你的").filter(i => open(i) && !D(i.id).comment).length,
+      del: itemsOf("打算删的").filter(i => open(i) && !D(i.id).decision).length
+    };
+  }
+
+  // ---------- 复盘 ----------
+  function pageToday(main){
+    const days = dayTabs();
+    if(!S.day || !days.includes(S.day)) S.day = days[0] || null;
+    const early = S.day === EARLY, d = S.day && !early ? S.days[S.day] : null, dn = !S.day || early ? "" : S.day === today() ? "今天" : dayLabel(S.day);
+    const nOn = k => Object.values(S.items).filter(i => onDay(i, k) && pending(i)).length;
+    if(days.length > 1) main.append(el("div",{class:"days"}, days.map(k => { const n = nOn(k); return el("button",{class:"day", "aria-pressed": k === S.day ? "true" : "false", onclick:() => { S.day = k; render(); }}, dayLabel(k) + (n ? "（" + n + " 条要定）" : "")); })));
+    const head = (no, title) => el("div",{class:"stephead"}, el("span",{class:"no"}, no), el("h2",null,title));
+
+    // 1. 这一天
+    const s1 = el("section",{class:"step"}, head(1, early ? "前几天留下、还没定的" : S.day ? dn + "发生了什么" : "这几天发生了什么"));
+    if(early) {}
+    else if(!S.day) s1.append(el("div",{class:"empty"}, "看过的日子都收起来了，现在没有要看的。要找回点底部「显示已处理的」。"));
+    else if(!d) s1.append(el("div",{class:"empty"}, "这一天的内容还没生成。每天 " + hm() + " 生成；你说「整理一下」也会马上生成。"));
+    else {
+      if((d.did||[]).length) s1.append(el("div",{class:"did"}, el("ul",null, d.did.map(x => el("li",null, x.text)))));
+      (d.talks||[]).forEach(t => s1.append(el("article",{class:"talk"},
+        el("h4",null, t.kind ? el("span",{class:"tag " + (t.kind === "录音" ? "t-acc" : "t-you"), style:"margin-right:8px;vertical-align:2px"}, t.kind) : null, t.title),
+        (t.points||[]).length ? el("ul",null, t.points.map(p => el("li",null,p))) : null,
+        (t.open||[]).length ? el("p",{class:"open"}, "还没结论：" + t.open.join("；")) : null)));
+    }
+    main.append(s1);
+
+    let step = 1;
+    // 2. 做法
+    const prac = itemsHere("做法候选").filter(i => S.showDone || open(i));
+    const s2 = el("section",{class:"step"}, head(++step, "这些做法对不对"));
+    if(!prac.length) s2.append(el("div",{class:"empty"}, S.day && !early ? "这天没有做法候选。" : "现在没有做法候选。"));
+    prac.forEach(i => s2.append(itemCard(i, {ph:"要改的话写在这里"})));
+    main.append(s2);
+
+    // 观点候选：别人讲过的看法，按人分组
+    // 只有点了「有必要，存下来」的才存；点「这批看完了」后，没点的都不存
+    const vw = itemsHere("观点候选").filter(i => S.showDone || open(i));
+    if(vw.length){
+      const sv = el("section",{class:"step"}, head(++step, "这些观点有没有必要存下来"));
+      let g = null;
+      vw.forEach(i => { if(i.group !== g){ g = i.group; sv.append(el("p",{class:"subh"}, g || "其他")); } sv.append(itemCard(Object.assign({}, i, {options:["有必要，存下来"]}), {ph:"要放哪、怎么改，写在这里", noFrom:true})); });
+      const bid = S.day ? "G-batch-" + S.day : "G-batch", bd = D(bid), openIds = vw.filter(open).map(i => i.id);
+      if(openIds.length) sv.append(el("div",{class:"rowend"},
+        el("button",{class:"opt good", "aria-pressed": bd.done ? "true" : "false", onclick:() => { save(bid, bd.done ? {done:false, kind:"views"} : {done:true, ids:openIds, kind:"views"}); render(); }}, bd.done ? "✓ 这批看完了，没点的都不存" : "这批看完了，没点的都不存"),
+        stateTag(bid)));
+      main.append(sv);
+    }
+
+    // 知识候选：最近学过的知识点，会了 / 看过 / 不用记
+    const kn = itemsHere("知识候选").filter(i => S.showDone || open(i));
+    if(kn.length){
+      const sk = el("section",{class:"step"}, head(++step, "这些你学会了吗"));
+      let g = null;
+      kn.forEach(i => { if(i.group !== g){ g = i.group; sk.append(el("p",{class:"subh"}, g || "其他")); } sk.append(itemCard(i, {ph:"说法不对或要放哪，写在这里", noFrom:true})); });
+      main.append(sk);
+    }
+
+    // 还有几件事要你定
+    const nt = itemsHere("话题候选").filter(i => S.showDone || open(i)), tc = itemsHere("待办候选").filter(i => S.showDone || open(i)), ask = itemsHere("要问你的").filter(i => S.showDone || open(i)), del = itemsHere("打算删的").filter(i => S.showDone || open(i));
+    if(nt.length || tc.length || ask.length || del.length){
+      const s3 = el("section",{class:"step"}, head(++step, "还有几件事要你定"));
+      if(nt.length) s3.append(el("p",{class:"subh"}, "要不要开新话题"), ...nt.map(i => itemCard(i, {ph:"想怎么建、和哪个话题连，写在这里"})));
+      if(tc.length) s3.append(el("p",{class:"subh"}, "录音里摘的，要不要加进待办"), ...tc.map(i => itemCard(i)));
+      if(ask.length) s3.append(el("p",{class:"subh"}, mix(AI(), "想问你的")), ...ask.map(i => itemCard(i, {ph:"在这里回答", rows:2})));
+      if(del.length) s3.append(el("p",{class:"subh"}, "打算删的（删了进废纸篓，能找回）"), ...del.map(i => itemCard(i)));
+      main.append(s3);
+    }
+
+    // 4. 你的看法（没有要看的日子、或在「更早没定的」页面时不出现）
+    if(S.day && !early){
+      const id = "say-" + S.day, no = ++step;
+      const f = field(id, "text", "说说你对" + dn + "的看法；只是认同的不用写", 7, {kind:"say", date:S.day});
+      const partial = el("span",{class:"partial", id:"partial-" + id});
+      const seenBtn = dayDone(S.day) ? null : el("button",{class:"opt", onclick:() => { save(id, {seen:true, kind:"say", date:S.day}, f.st); S.day = null; render(); window.scrollTo(0, 0); }}, "这天看完了，收起来");
+      main.append(el("section",{class:"step"}, head(no, "你怎么看"),
+        el("div",{class:"say"}, f.ta, el("div",{class:"rowend"}, el("div",{class:"sayrow"}, mic(f.ta, partial), f.st, partial), stateTag(id)),
+          seenBtn ? el("div",{class:"opts"}, seenBtn) : null,
+          D(id).applied && D(id).applied_note ? el("p",{class:"applied"}, "✓ 已整理：" + D(id).applied_note) : null)));
+    }
+    main.append(el("div",{class:"toggle"}, el("button",{class:"linkbtn", onclick:() => { S.showDone = !S.showDone; render(); }}, S.showDone ? "隐藏已处理的" : "显示已处理的")));
+  }
+
+  function itemCard(i, opts){
+    const d = D(i.id);
+    const n = el("article",{class:"item"}, el("div",{class:"rowend"}, el("h4",null, i.title), stateTag(i.id)));
+    const body = (i.body||[]).filter(b => !(opts && opts.noFrom && /^来自：/.test(b)));
+    if(body.length) n.append(el("ul",null, body.map(b => el("li",null,b))));
+    if(d.applied){ if(d.applied_note) n.append(el("p",{class:"applied"}, "✓ " + d.applied_note)); return n; }
+    const f = field(i.id, "comment", (opts && opts.ph) || "意见", (opts && opts.rows) || 1, {kind:"item"});
+    if((i.options||[]).length){ const o = el("div",{class:"opts"});
+      i.options.forEach(x => o.append(el("button",{class:"opt" + (/^加进|^通用|^对|^删|^建这个|^有必要|^会了/.test(x) ? " good" : ""), "aria-pressed": d.decision === x ? "true" : "false", onclick:() => { save(i.id, {decision: d.decision === x ? "" : x, kind:"item"}, f.st); render(); }}, x)));
+      n.append(o); }
+    n.append(f.ta, f.st);
+    return n;
+  }
+
+  // ---------- 我的思考 ----------
+  const viewLine = id => { const p = page(id), n = node(id); return ((p && (p.now||[])[0]) || (n && n.view) || ""); };
+  function pageThink(main){
+    const g = G();
+    if(!g || !(g.topics||[]).length){ main.append(el("div",{class:"empty"}, "还没有内容。")); return; }
+    if(!S.inTree || !g.topics.some(t => t.id === S.topic)){
+      S.inTree = false;
+      main.append(el("div",{class:"thinkhead"}, el("h2",null,"我的思考")));
+      main.append(graphMap(g));
+    } else {
+      const t = g.topics.find(x => x.id === S.topic);
+      const conn = topicLinks(g).filter(l => l.a === t.id || l.b === t.id).map(l => ({o:g.topics.find(x => x.id === (l.a === t.id ? l.b : l.a)), w:l.w, key:[l.a, l.b].sort().join("|")})).filter(c => c.o);
+      main.append(el("div",{class:"treehead"},
+        el("button",{class:"linkbtn", onclick:() => { S.inTree = false; S.openQ = null; render(); }}, "← 回到全部话题"),
+        el("h2",null, (t.short || t.name) + " · 思维导图"),
+        conn.length ? el("div",{class:"conn"}, conn.map(c => el("button",{class:"chip mini", onclick:() => { S.openRel = c.key; render(); }}, "和「" + c.o.name + "」有 " + c.w + " 处相关"))) : null));
+      main.append(treeCanvas(t));
+    }
+    if(S.openRel) main.append(relPanel(g, S.openRel));
+    else if(S.openQ && node(S.openQ)) main.append(panel(S.openQ));
+  }
+
+  // 两个话题之间相关的是哪几对问题：点「N 处相关」打开这个面板，点问题直接跳过去
+  function relPanel(g, key){
+    const [a, b] = key.split("|"), ta = g.topics.find(t => t.id === a), tb = g.topics.find(t => t.id === b);
+    const pairs = (g.related||[]).filter(r => node(r.a) && node(r.b) && [node(r.a).topic, node(r.b).topic].sort().join("|") === key)
+      .map(r => node(r.a).topic === a ? r : {a:r.b, b:r.a, why:r.why});
+    const close = () => { S.openRel = null; render(); };
+    const go = id => { S.openRel = null; S.inTree = true; S.topic = node(id).topic; S.openQ = id; render(); };
+    const box = el("aside",{class:"panel", role:"dialog", "aria-label":"相关的问题"},
+      el("div",{class:"pnav"}, el("button",{class:"linkbtn", onclick:close}, "× 关闭")),
+      el("h2",{class:"qtitle"}, "「" + (ta ? ta.name : a) + "」和「" + (tb ? tb.name : b) + "」相关的 " + pairs.length + " 处"),
+      pairs.map(r => el("div",{class:"relpair"},
+        el("div",{class:"relq"}, el("button",{class:"chip", onclick:() => go(r.a)}, node(r.a).title), el("span",{class:"relx"}, "↔"), el("button",{class:"chip", onclick:() => go(r.b)}, node(r.b).title)),
+        r.why ? el("p",{class:"relwhy"}, r.why) : null)));
+    return el("div",{class:"scrim", onclick:e => { if(e.target === e.currentTarget) close(); }}, box);
+  }
+
+  // 我的思考的关系图（照 Obsidian 关系图谱做，用 canvas 画）：
+  // 每个问题一个小点，颜色是话题，连得越多越大；连线是柔和的曲线，压在点下面；物理引擎一直在动，拖一个点会把邻居带过去；
+  // 滚轮或双指平滑缩放，放大时名字渐渐显出来；鼠标停在点上，它和邻居亮起、其余变淡；点一下右边出这一页。
+  // 画布只建一次，状态变了只更新，不重画整个 DOM，所以不会闪、动画不断。
+  const GCOL = ["#5B82C5","#3E9C76","#C2913A","#9065C4","#C96A55","#4A93A3"];
+  function graphMap(g){
+    if(!window.d3){ return el("p",{class:"empty"}, "画图用的库没加载出来，刷新再试。"); }
+    const ids = Object.keys(g.nodes);
+    const links = ids.filter(id => g.nodes[id].parent && g.nodes[g.nodes[id].parent]).map(id => ({source:g.nodes[id].parent, target:id, kind:"tree"}))
+      .concat((g.related||[]).filter(r => g.nodes[r.a] && g.nodes[r.b]).map(r => ({source:r.a, target:r.b, kind:"rel", why:r.why, type:r.type || ""})));
+    const sig = ids.join(",") + "|" + links.map(l => l.source + ">" + l.target + l.type).join(",") + "|" + ids.map(id => g.nodes[id].title).join("");
+    if(!S.gv || S.gv.sig !== sig){ if(S.gv) S.gv.destroy(); S.gv = buildGraph(g, ids, links, sig); }
+    S.gv.update();
+    return S.gv.root;
+  }
+  function buildGraph(g, ids, links, sig){
+    const tix = Object.fromEntries(g.topics.map((t, i) => [t.id, i]));
+    const roots = new Set(g.topics.map(t => t.root));
+    const deg = {}; links.forEach(l => { deg[l.source] = (deg[l.source]||0) + 1; deg[l.target] = (deg[l.target]||0) + 1; });
+    // 根问题画成有字的色块，字用话题简称
+    const rootLabel = id => { const tp = g.topics.find(t => t.root === id); return tp ? (tp.short || tp.name) : g.nodes[id].title; };
+    const mctx = document.createElement("canvas").getContext("2d"); mctx.font = "700 14px 'Noto Sans SC','PingFang SC',sans-serif";
+    const pill = {}; roots.forEach(id => { const w = mctx.measureText(rootLabel(id)).width + 28; pill[id] = {w, h:30}; });
+    const rad = id => roots.has(id) ? pill[id].w / 2 : 2.4 + Math.sqrt(deg[id]||0);  // Quartz：2 + sqrt(连线数)
+    const col = id => GCOL[tix[g.nodes[id].topic] % 6];
+    const wrap = el("div",{class:"gwrap"}), cv = el("canvas",{class:"gcanvas", role:"img", "aria-label":"我的思考：问题之间的关系图"});
+    wrap.append(cv);
+    const ctx = cv.getContext("2d");
+    let W = 0, H = 0, dpr = 1;
+    const size = () => { const narrow = window.innerWidth < 640; W = Math.max(300, wrap.clientWidth || document.getElementById("main").clientWidth || 900); H = narrow ? 560 : Math.round(Math.min(820, Math.max(560, window.innerHeight * 0.76)));
+      dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; };
+    size();
+    // 节点：上次的位置记在 S.gpos，重新进来接着用
+    const nodes = ids.map(id => { const p = S.gpos && S.gpos[id]; return {id, x: p ? p.x : (Math.random() - .5) * 300, y: p ? p.y : (Math.random() - .5) * 300, hl:0, dim:0}; });
+    const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+    const L = links.map(l => Object.assign({}, l, {s:byId[l.source], t:byId[l.target], hl:0}));
+    const nb = {}; L.forEach(l => { (nb[l.source] = nb[l.source] || new Set()).add(l.target); (nb[l.target] = nb[l.target] || new Set()).add(l.source); });
+    const n0 = g.topics.length;
+    const centers = Object.fromEntries(g.topics.map((t, i) => { const a = -Math.PI / 2 + i / n0 * 2 * Math.PI; return [t.id, {x: Math.cos(a) * 120, y: Math.sin(a) * 120}]; }));
+    const sim = d3.forceSimulation(nodes)
+      .force("link", d3.forceLink(L.map(l => ({source:l.s, target:l.t, kind:l.kind}))).distance(l => l.kind === "rel" ? 90 : 34).strength(l => l.kind === "rel" ? 0.1 : 0.9))
+      .force("charge", d3.forceManyBody().strength(-80).distanceMax(320))
+      .force("collide", d3.forceCollide(d => roots.has(d.id) ? pill[d.id].w / 2 + 4 : rad(d.id) + 5).iterations(3))
+      .force("x", d3.forceX(d => centers[g.nodes[d.id].topic].x).strength(0.04))
+      .force("y", d3.forceY(d => centers[g.nodes[d.id].topic].y).strength(0.04))
+      .alphaDecay(0.025).velocityDecay(0.35);
+    const fresh = !S.gpos;
+    if(fresh){ sim.stop(); for(let i = 0; i < 320; i++) sim.tick(); sim.alpha(0.04).restart(); } else sim.alpha(0.08);
+    sim.on("tick", () => { S.gpos = S.gpos || {}; nodes.forEach(n => { S.gpos[n.id] = {x:n.x, y:n.y}; }); });
+    // 缩放：平滑；第一次自动框住全图
+    let tr = S.gzoom || d3.zoomIdentity;
+    const zoom = d3.zoom().scaleExtent([0.25, 6]).on("zoom", ev => { tr = ev.transform; S.gzoom = tr; });
+    const sel = d3.select(cv);
+    const fitT = () => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; nodes.forEach(n => { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); });
+      const k = Math.min(2.6, (W - 120) / Math.max(1, x1 - x0), (H - 100) / Math.max(1, y1 - y0)); return d3.zoomIdentity.translate(W / 2 - k * (x0 + x1) / 2, H / 2 - k * (y0 + y1) / 2).scale(k); };
+    // 找鼠标下面的点
+    const pt = ev => { const r = cv.getBoundingClientRect(); return tr.invert([ev.clientX - r.left, ev.clientY - r.top]); };
+    const pick = ev => { const [x, y] = pt(ev); let best = null, bd = 1e9;
+      nodes.forEach(n => { if(roots.has(n.id)){ const p = pill[n.id]; if(Math.abs(x - n.x) <= p.w / 2 && Math.abs(y - n.y) <= p.h / 2){ best = n; bd = -1; } return; }
+        const d = Math.hypot(n.x - x, n.y - y); if(d < rad(n.id) + 6 / tr.k && d < bd){ best = n; bd = d; } }); return best; };
+    let hover = null, dragging = null, moved = false;
+    sel.call(d3.drag().container(cv).subject(ev => { const n = pick(ev.sourceEvent); return n ? n : null; })
+      .on("start", ev => { dragging = ev.subject; moved = false; if(!ev.active) sim.alphaTarget(0.3).restart(); ev.subject.fx = ev.subject.x; ev.subject.fy = ev.subject.y; })
+      .on("drag", ev => { moved = true; const [x, y] = pt(ev.sourceEvent); ev.subject.fx = x; ev.subject.fy = y; })
+      .on("end", ev => { if(!ev.active) sim.alphaTarget(0); ev.subject.fx = null; ev.subject.fy = null; const n = dragging; dragging = null; if(!moved && n) openNode(n); }))
+      .call(zoom).on("dblclick.zoom", null);
+    if(!S.gzoom) tr = fitT();
+    sel.call(zoom.transform, tr);
+    // 点普通问题右边出这一页；点根问题的色块进这个话题的树
+    let lastOpen = 0;
+    function openNode(n){ if(Date.now() - lastOpen < 400) return; lastOpen = Date.now();
+      if(roots.has(n.id)){ S.topic = g.nodes[n.id].topic; S.inTree = true; S.openQ = null; render(); window.scrollTo(0, 0); }
+      else { S.openQ = n.id; render(); } }
+    cv.addEventListener("click", ev => { const n = pick(ev); if(n) openNode(n); });
+    cv.addEventListener("mousemove", ev => { if(dragging) return; const n = pick(ev); hover = n ? n.id : null; cv.style.cursor = n ? "pointer" : "grab"; });
+    cv.addEventListener("mouseleave", () => { hover = null; });
+    // 画：先背景，再线（曲线），再点，最后名字；高亮的那一层压在最上面
+    let css = {}, cssAt = 0;
+    const readCss = () => { const s = getComputedStyle(document.documentElement); ["--gbg","--gbg2","--fg","--line","--you","--accent"].forEach(k => { css[k] = s.getPropertyValue(k).trim() || "#888"; }); };
+    const alpha = (c, a) => { if(c.startsWith("#")){ const h = c.length === 4 ? c.replace(/#(.)(.)(.)/, "#$1$1$2$2$3$3") : c; const v = parseInt(h.slice(1, 7), 16); return "rgba(" + (v >> 16 & 255) + "," + (v >> 8 & 255) + "," + (v & 255) + "," + a + ")"; } return c; };
+    const ease = (v, to, sp) => v + (to - v) * sp;
+    let raf = 0, alive = true;
+    function curve(l){ ctx.moveTo(l.s.x, l.s.y); ctx.lineTo(l.t.x, l.t.y); }
+    function frame(){
+      if(!alive) return;
+      raf = requestAnimationFrame(frame);
+      if(!cv.isConnected) return;
+      if(performance.now() - cssAt > 1000){ readCss(); cssAt = performance.now(); }
+      const focus = S.gfocus, act = hover || null;
+      nodes.forEach(n => { const on = act ? (n.id === act || (nb[act] && nb[act].has(n.id))) : false; n.hl = ease(n.hl, on ? 1 : 0, 0.18);
+        const off = (act && !on) || (focus && g.nodes[n.id].topic !== focus); n.dim = ease(n.dim, off ? 1 : 0, 0.15); });
+      L.forEach(l => { l.hl = ease(l.hl, act && (l.source === act || l.target === act) ? 1 : 0, 0.18); });
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
+      bg.addColorStop(0, css["--gbg2"]); bg.addColorStop(1, css["--gbg"]);
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.setTransform(dpr * tr.k, 0, 0, dpr * tr.k, dpr * tr.x, dpr * tr.y);
+      const lw = 1 / Math.sqrt(tr.k);
+      // 线
+      L.forEach(l => { const d = Math.max(l.s.dim, l.t.dim);
+        ctx.beginPath(); curve(l);
+        // 所有线都是同一种细实线；悬停时它的线变成话题色
+        ctx.strokeStyle = l.hl > 0.02 ? alpha(col(l.target), 0.3 + 0.6 * l.hl) : alpha(css["--fg"], 0.22 * (1 - d * 0.85));
+        ctx.lineWidth = lw * (1 + l.hl * 0.8);
+        ctx.stroke(); });
+      // 点：暗的先画，亮的后画，压在上面
+      const order = nodes.slice().sort((a, b) => (a.hl - a.dim) - (b.hl - b.dim));
+      order.forEach(n => { const a = 1 - n.dim * 0.82;
+        if(roots.has(n.id)){
+          const p = pill[n.id], s = 1 + n.hl * 0.06, w = p.w * s, h = p.h * s, x = n.x - w / 2, y = n.y - h / 2;
+          ctx.save(); ctx.shadowColor = alpha(col(n.id), 0.35 * a); ctx.shadowBlur = 14 + 10 * n.hl; ctx.shadowOffsetY = 3;
+          ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fillStyle = alpha(col(n.id), a); ctx.fill(); ctx.restore();
+          if(S.openQ === n.id){ ctx.lineWidth = 2 * lw; ctx.strokeStyle = alpha(css["--fg"], 0.9); ctx.beginPath(); ctx.roundRect(x - 3, y - 3, w + 6, h + 6, h / 2 + 3); ctx.stroke(); }
+          ctx.font = "700 " + (14 * s) + "px 'Noto Sans SC','PingFang SC',sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillStyle = "rgba(255,255,255," + a + ")"; ctx.fillText(rootLabel(n.id), n.x, n.y + 0.5);
+          return; }
+        const r = rad(n.id) * (1 + n.hl * 0.3);
+        if(n.hl > 0.02){ ctx.beginPath(); ctx.arc(n.x, n.y, r + 5 * n.hl, 0, Math.PI * 2); ctx.fillStyle = alpha(col(n.id), 0.16 * n.hl); ctx.fill(); }
+        ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = n.hl > 0.02 ? alpha(col(n.id), (0.55 + 0.45 * n.hl) * a) : alpha(css["--fg"], 0.55 * a); ctx.fill();
+        if(S.openQ === n.id){ ctx.lineWidth = 2 * lw; ctx.strokeStyle = alpha(col(n.id), 0.95); ctx.beginPath(); ctx.arc(n.x, n.y, r + 3, 0, Math.PI * 2); ctx.stroke(); } });
+      // 名字：放大才慢慢显出来；根问题早一点显；高亮的总是显
+      ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
+      const fadeN = Math.max(0, Math.min(1, (tr.k - 1) / 1.6)), fadeR = Math.max(0, Math.min(1, (tr.k - 0.35) / 0.35));
+      order.forEach(n => { if(roots.has(n.id)) return; const isR = false, base = fadeN, a = Math.max(base, n.hl, S.openQ === n.id ? 1 : 0) * (1 - n.dim * 0.85);
+        if(a < 0.03) return;
+        const fs = 9 * (1 + n.hl * 0.1);  // Quartz：标签是画面里的字，跟着缩放一起变大
+        ctx.font = (isR || n.hl > 0.5 ? "600 " : "400 ") + fs + "px " + "'Noto Sans SC','PingFang SC',sans-serif";
+        const y = n.y + rad(n.id) + 3;
+        ctx.lineWidth = 3; ctx.strokeStyle = alpha(css["--gbg2"], 0.9 * a); ctx.strokeText(g.nodes[n.id].title, n.x, y);
+        ctx.fillStyle = alpha(css["--fg"], (0.62 + 0.3 * n.hl) * a); ctx.fillText(g.nodes[n.id].title, n.x, y); });
+    }
+    readCss(); frame();
+    const ro = new ResizeObserver(() => { const w = wrap.clientWidth; if(w && Math.abs(w - W) > 2){ size(); } }); ro.observe(wrap);
+    // 图例：每个话题一个色块，点了只亮这个话题；亮着的时候能展开成树
+    const legend = el("div",{class:"glegend"});
+    const root = el("div",{class:"gbox"}, legend, wrap);
+    function update(){
+      legend.textContent = "";
+      g.topics.forEach(t => { const n = ids.filter(id => g.nodes[id].topic === t.id).length, on = S.gfocus === t.id;
+        legend.append(el("button",{class:"gchip", title:"看这个话题的思维导图", onclick:() => { S.gfocus = null; S.topic = t.id; S.inTree = true; S.openQ = null; render(); window.scrollTo(0, 0); }},
+          el("i",{style:"background:" + GCOL[tix[t.id] % 6]}), t.short || t.name, el("span",{class:"gcount"}, String(n)), el("span",{class:"garrow"}, "→"))); });
+      legend.append(el("button",{class:"gchip ghost", onclick:() => sel.transition().duration(700).ease(d3.easeCubicOut).call(zoom.transform, fitT())}, "回到全图"));
+      if(!raf && alive) frame();
+      sim.alpha(Math.max(sim.alpha(), 0.02)).restart();
+    }
+    function destroy(){ alive = false; cancelAnimationFrame(raf); sim.stop(); ro.disconnect(); }
+    return {sig, root, update, destroy};
+  }
+
+  // 一个话题的树：从左往右。卡片是普通的网页方块：字自动换行、高度跟着内容走，不截断；和别的话题相关的问题，卡片底下写明连着哪个话题。
+  function treeCanvas(t){
+    const NS = "http://www.w3.org/2000/svg", mk = (tag, at) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); return e; };
+    const CW = 300, GX = 80, GY = 22, g = G();
+    const box = el("div",{class:"treebox"});
+    if(!window.d3){ box.append(el("p",{class:"empty"}, "画树用的库没加载出来，刷新再试。")); return box; }
+    const build = id => ({id, children: children(id).filter(k => node(k).topic === t.id).map(build)});
+    const crossTopics = id => [...new Set(relatedOf(id).filter(r => node(r.id) && node(r.id).topic !== t.id).map(r => node(r.id).topic))].map(tid => (g.topics.find(x => x.id === tid) || {}).name).filter(Boolean);
+    const card = (id, root) => {
+      const c = el("div",{class:"tcard" + (root ? " root" : "") + (S.openQ === id ? " open" : ""), tabindex:"0", role:"button"},
+        el("p",{class:"tq"}, node(id).title),
+        viewLine(id) ? el("p",{class:"tview"}, viewLine(id)) : null);
+      const ct = crossTopics(id);
+      if(ct.length) c.append(el("p",{class:"tcross"}, "↔ 连着「" + ct.join("」「") + "」"));
+      const openIt = () => { S.openQ = id; render(); };
+      c.addEventListener("click", openIt); c.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); openIt(); } });
+      return c;
+    };
+    // 先把卡片放进一个看不见的地方量出高度，再按高度排树
+    const h = d3.hierarchy(build(t.root));
+    const meas = el("div",{class:"treemeasure"}); document.body.append(meas);
+    h.each(nd => { nd.card = card(nd.data.id, nd.depth === 0); meas.append(nd.card); });
+    h.each(nd => { nd.ch = nd.card.offsetHeight; });
+    meas.remove();
+    d3.tree().nodeSize([1, CW + GX]).separation((a, b) => (a.ch + b.ch) / 2 + (a.parent === b.parent ? GY : GY * 2))(h);
+    let minX = Infinity, maxX = -Infinity, maxY = 0;
+    h.each(nd => { minX = Math.min(minX, nd.x - nd.ch / 2); maxX = Math.max(maxX, nd.x + nd.ch / 2); maxY = Math.max(maxY, nd.y); });
+    const pad = 24, W = maxY + CW + pad * 2, H = maxX - minX + pad * 2, oy = pad - minX;
+    const stage = el("div",{class:"treestage", style:"width:" + W + "px;height:" + H + "px"});
+    const svg = mk("svg", {width:W, height:H, class:"treelines"});
+    h.links().forEach(l => { const s2 = l.source, d = l.target, x1 = pad + s2.y + CW, y1 = oy + s2.x, x2 = pad + d.y, y2 = oy + d.x, mx = (x1 + x2) / 2;
+      svg.append(mk("path", {d:"M" + x1 + "," + y1 + " C" + mx + "," + y1 + " " + mx + "," + y2 + " " + x2 + "," + y2, class:"tl"})); });
+    stage.append(svg);
+    h.each(nd => { nd.card.style.left = (pad + nd.y) + "px"; nd.card.style.top = (oy + nd.x - nd.ch / 2) + "px"; stage.append(nd.card); });
+    box.append(stage);
+    const key = t.id, saved = S.scroll[key], rootY = oy + h.x;
+    requestAnimationFrame(() => { if(saved){ box.scrollTop = saved[0]; box.scrollLeft = saved[1]; } else box.scrollTop = Math.max(0, rootY - box.clientHeight / 2); });
+    box.addEventListener("scroll", () => { S.scroll[key] = [box.scrollTop, box.scrollLeft]; });
+    return box;
+  }
+
+  function panel(id){
+    const n = node(id), p = page(id) || {}, close = () => { S.openQ = null; render(); };
+    const box = el("aside",{class:"panel", role:"dialog", "aria-label": n.title});
+    box.append(el("div",{class:"pnav"}, el("button",{class:"linkbtn", onclick:close}, "× 关闭"), n.level ? el("span",{class:"tag t-acc"}, n.level) : null));
+    const anc = ancestors(id).filter(node);
+    if(anc.length) box.append(el("div",{class:"path"}, ...anc.map(a => [el("button",{class:"linkbtn inline", onclick:() => { S.openQ = a; render(); }}, node(a).title), el("span",{class:"muted"}," › ")]).flat()));
+    box.append(el("h2",{class:"qtitle"}, n.title));
+    const now = (p.now || []).filter(Boolean);
+    if(now.length) box.append(el("div",{class:"nowans"}, el("span",{class:"lab"}, "观点"), now.map(x => el("p",{class:"txt"}, x))));
+    if((p.timeline||[]).length){
+      box.append(el("p",{class:"glabel"}, "我的补充和不同看法"));
+      box.append(el("div",{class:"tline"}, p.timeline.slice().reverse().map(e => el("div",{class:"tev"},
+        el("span",{class:"when"}, e.head), el("p",{class:"v"}, e.view),
+        [e.cause ? "起因：" + e.cause : "", e.evidence ? "证据：" + e.evidence : "", e.relation ? "和之前：" + e.relation : ""].filter(Boolean).map(m => el("p",{class:"meta"}, m))))));
+    }
+    // 说新看法
+    const sid = "say-" + id, dd = D(sid);
+    const f = field(sid, "text", "说说你现在怎么想", 4, {kind:"say", qid:id});
+    const partial = el("span",{class:"partial", id:"partial-" + sid});
+    box.append(el("div",{class:"mine"}, el("div",{class:"rowend"}, el("label",{for:f.ta.id}, "有补充或不同看法"), stateTag(sid)), f.ta,
+      el("div",{class:"sayrow"}, mic(f.ta, partial), f.st, partial),
+      dd.applied && dd.applied_note ? el("p",{class:"applied"}, "✓ 已整理：" + dd.applied_note) : null));
+    const refs = (label, list, kid) => {
+      if(!(list||[]).length) return;
+      box.append(el("p",{class:"glabel"}, label + " · " + list.length + " 条"));
+      list.forEach((r, i) => { const k = kid + i, show = S.more.has(k);
+        box.append(el("div",{class:"ref"}, el("p",{class:"c"}, r.type === "方法" ? el("span",{class:"tag t-good", style:"margin-right:6px"},"方法") : null, r.claim || r.quote),
+          r.context ? el("p",{class:"ctx"}, el("b",null,"背景："), r.context) : null,
+          r.examples ? el("ul",{class:"ctx"}, r.examples.split("；").filter(Boolean).map(x => el("li",null, el("b",null,"例子："), x))) : null,
+          el("p",{class:"src"}, r.occasion || "", r.quote ? [" · ", el("button",{class:"linkbtn inline", onclick:() => { show ? S.more.delete(k) : S.more.add(k); render(); }}, show ? "收起原文" : "看原文")] : null),
+          // 原文是录音里那一整段讲话，按说话人分段
+          show ? el("div",{class:"quote"}, r.quote.split("／").map(x => el("p",null, x.trim())), el("p",{class:"qsrc"}, r.source || "")) : null)); });
+    };
+    // 每个人一节「<真名>怎么说」
+    const voices = p.voices || [];
+    voices.forEach((v, vi) => refs(v.who + "怎么说", v.items, "v" + vi + ":" + id + ":"));
+    if((p.open||[]).length) box.append(el("div",null, el("p",{class:"glabel"}, "还没想清楚的"), el("ul",{class:"small"}, p.open.map(x => el("li",null,x)))));
+    const kids = children(id).filter(k => node(k).topic === n.topic);
+    if(kids.length) box.append(el("div",null, el("p",{class:"glabel"}, "往下想"), el("div",{class:"chips"}, kids.map(k => el("button",{class:"chip", onclick:() => { S.openQ = k; render(); }}, node(k).title)))));
+    const rel = relatedOf(id).filter(r => node(r.id));
+    if(rel.length) box.append(el("div",null, el("p",{class:"glabel"}, "相关的问题"), el("div",{class:"chips", style:"display:flex;flex-wrap:wrap;gap:8px"}, rel.map(r => el("button",{class:"chip", onclick:() => { S.topic = node(r.id).topic; S.inTree = true; S.openQ = r.id; render(); }}, node(r.id).title, (r.type || r.why) ? el("span",{class:"why"}, (r.type ? r.type + "：" : "") + (r.why || "")) : null)))));
+    return el("div",{class:"scrim", onclick:e => { if(e.target === e.currentTarget) close(); }}, box);
+  }
+
+  // ---------- 待办 ----------
+  function pageTodos(main){
+    main.append(el("div",{class:"sec-title"}, el("h2",null,"待办")));
+    const all = Object.values(S.todos).sort((a,b) => (a.order||0)-(b.order||0));
+    const isDone = t => t.cat === "done" || D(t.id).done;
+    [["claude",mix(AI(), "来做的"),mix("你同意后", AI(), "直接做完。")],["mine","只能你做的","做完点一下。"],["design",mix("你想好再交给", AI(), "的"),"写好设计意见，点「想好了」。"],["long","长期：要想清楚的问题","会挂进「我的思考」里对应的问题。"]].forEach(([cat, name, hint]) => {
+      const list = all.filter(t => t.cat === cat && !isDone(t));
+      if(!list.length && cat !== "mine") return;
+      const sec = el("section",{class:"sec"}, el("div",{class:"sec-title"}, el("h3",null,name)));
+      if(!list.length) sec.append(el("div",{class:"empty"},"现在没有。"));
+      list.forEach(t => {
+        const d = D(t.id);
+        const n = el("article",{class:"item"}, el("div",{class:"rowend"}, el("h4",null, t.urgent ? el("span",{class:"tag t-bad", style:"margin-right:6px"},"紧急") : null, t.title), stateTag(t.id)), t.note ? el("p",{class:"note"}, t.note) : null);
+        if(cat === "mine") n.append(el("div",{class:"opts"}, el("button",{class:"opt good", "aria-pressed": d.done ? "true" : "false", onclick:() => { save(t.id, {done:!d.done, kind:"todo"}); render(); }}, d.done ? "已做完" : "做完了")));
+        if(cat === "design"){ const f = field(t.id, "design_note", "你的设计意见", 3, {kind:"todo"}); n.append(f.ta, el("div",{class:"opts"}, el("button",{class:"opt good", "aria-pressed": d.handoff ? "true" : "false", onclick:() => { save(t.id, {handoff:!d.handoff, kind:"todo"}); render(); }}, d.handoff ? mix("✓ 想好了，让", AI(), "做") : mix("想好了，让", AI(), "做"))), f.st); }
+        else { const f = field(t.id, "comment", "备注", 1, {kind:"todo"}); n.append(f.ta, f.st); }
+        sec.append(n);
+      });
+      main.append(sec);
+    });
+    const done = all.filter(isDone);
+    main.append(el("div",{class:"toggle"}, el("button",{class:"linkbtn", onclick:() => { S.showDone = !S.showDone; render(); }}, S.showDone ? "隐藏做完的" : "显示做完的")));
+    if(done.length && S.showDone) main.append(el("section",{class:"sec"}, el("div",{class:"sec-title"}, el("h3",null,"做完的")), done.map(t => el("article",{class:"item"}, el("h4",null,"✓ " + t.title), t.note ? el("p",{class:"note"}, t.note) : null))));
+  }
+
+  // ---------- 总渲染 ----------
+  function counts(){
+    const s = stats(), set = (id, n) => { const b = document.getElementById(id); b.textContent = n; b.hidden = !n; };
+    set("b-today", s.prac + s.tCand + s.ask + s.del); set("b-todos", s.todos);
+  }
+  const TABS = ["today","think","todos"];
+  function go(tab){ S.tab = tab; try{ localStorage.setItem("tab4", tab); }catch(e){} render(); window.scrollTo(0,0); }
+  function render(){
+    if(!TABS.includes(S.tab)) S.tab = "today";
+    document.body.classList.toggle("wide", S.tab === "think");
+    TABS.forEach(t => document.getElementById("tab-"+t).setAttribute("aria-selected", S.tab === t ? "true" : "false"));
+    const y = window.scrollY, f = document.activeElement && document.activeElement.id;
+    const main = document.getElementById("main"); main.textContent = "";
+    if(!S.ready) main.append(el("div",{class:"empty"},"正在读取…"));
+    else ({today:pageToday, think:pageThink, todos:pageTodos}[S.tab])(main);
+    counts(); bar();
+    if(f){ const x = document.getElementById(f); if(x){ x.focus(); try{ x.setSelectionRange(x.value.length, x.value.length); }catch(e){} } }
+    window.scrollTo(0, y);
+  }
+  TABS.forEach(t => document.getElementById("tab-"+t).addEventListener("click", () => go(t)));
+
+  // ---------- 连数据 ----------
+  render();
+  const timer = setTimeout(() => { if(!S.ready) document.getElementById("status").textContent = "暂时读不到数据"; }, 10000);
+  const typing = () => document.activeElement && document.activeElement.tagName === "TEXTAREA";
+  function sub(name){
+    S.db.collection(name).limit(1000).onSnapshot(snap => {
+      const m = {}; snap.docs.forEach(d => { m[d.id] = Object.assign({id:d.id}, d.data()); });
+      if(name === "meta") S.meta = m.status || null; else S[name] = m;
+      S.ready = true; clearTimeout(timer);
+      document.getElementById("status").textContent = S.meta && S.meta.generated_at ? "最近整理：" + S.meta.generated_at : "已连接";
+      if(!typing()) render(); else { counts(); bar(); }
+    }, () => { S.ready = true; document.getElementById("status").textContent = "数据连接断了，刷新页面再试"; render(); });
+  }
+  (async () => {
+    try{ const r = await fetch("api/config", {cache:"no-store"}); if(r.ok){ const c = await r.json();
+      if(c.assistant_name) S.cfg.name = c.assistant_name; if(/^\d{1,2}:\d{2}$/.test(c.daily_time || "")) S.cfg.time = c.daily_time; } }catch(e){}
+    const db = window.claude && await window.claude.use("db");
+    if(!db){ clearTimeout(timer); S.ready = true; document.getElementById("status").textContent = "这里打不开数据"; notice("本地服务没开。在库的根目录运行 python3 _系统/审批台/server.py 启动，再打开它打印的网址。"); render(); return; }
+    S.db = db;
+    ["days","decisions","items","todos","thinking","meta"].forEach(sub);
+    try{ const d = await window.claude.use("dictation"); if(d){ S.dict = d; hookDictation(d); if(!typing()) render(); } }catch(e){}
+  })();
+})();
+</script>

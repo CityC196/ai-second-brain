@@ -1,0 +1,9 @@
+{"timestamp": "2026-12-01T11:00:00.000Z", "type": "session_meta", "payload": {"id": "0199aaaa-1111-7222-8333-0000000001d0", "cwd": "/Users/test/old", "source": "cli", "originator": "codex_cli_rs"}}
+{"timestamp": "2026-12-01T11:00:00.100Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<user_instructions>\n用户的全局规则\n</user_instructions>"}]}}
+{"timestamp": "2026-12-01T11:00:00.200Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<environment_context>\n<cwd>/Users/test/old</cwd>\n</environment_context>"}]}}
+{"timestamp": "2026-12-01T11:00:01.000Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "解释一下这个函数"}]}}
+{"timestamp": "2026-12-01T11:00:01.000Z", "type": "event_msg", "payload": {"type": "user_message", "message": "解释一下这个函数", "images": []}}
+{"timestamp": "2026-12-01T11:00:03.000Z", "type": "response_item", "payload": {"type": "function_call", "name": "shell", "arguments": "{\"command\": [\"bash\", \"-lc\", \"ls src\"]}", "call_id": "c1"}}
+{"timestamp": "2026-12-01T11:00:04.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "apply_patch", "input": "*** Begin Patch\n*** Update File: src/app.py\n@@\n-a\n+b\n*** End Patch", "call_id": "c2"}}
+{"timestamp": "2026-12-01T11:00:05.000Z", "type": "event_msg", "payload": {"type": "agent_message", "message": "这个函数负责解析参数。"}}
+{"timestamp": "2026-12-01T11:00:05.000Z", "type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "这个函数负责解析参数。"}]}}

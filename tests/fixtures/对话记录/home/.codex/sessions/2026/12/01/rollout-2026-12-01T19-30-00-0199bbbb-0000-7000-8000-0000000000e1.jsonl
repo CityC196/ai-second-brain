@@ -1,0 +1,2 @@
+{"timestamp": "2026-12-01T11:30:00.000Z", "type": "session_meta", "payload": {"id": "0199bbbb-0000-7000-8000-0000000000e1", "cwd": "/Users/test/proj", "source": "exec", "originator": "codex_exec"}}
+{"timestamp": "2026-12-01T11:30:01.000Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "UserMessage", "content": [{"type": "text", "text": "exec 发起的任务，不该出现"}]}}}

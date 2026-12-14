@@ -1,0 +1,2 @@
+{"timestamp": "2026-12-01T11:50:00.000Z", "type": "session_meta", "payload": {"id": "0199dddd-0000-7000-8000-0000000000a3", "cwd": "/Users/test/proj", "source": "cli"}}
+{"timestamp": "2026-12-01T11:50:01.000Z", "type": "event_msg", "payload": {"type": "user_message", "message": "你在无人值守模式下运行，不要提问。任务：写随记"}}

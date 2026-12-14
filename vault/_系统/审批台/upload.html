@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>上传 · 审批台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&display=swap">
+<style>
+/* 上传页：手机上录音、传文件、记一句话。配色、字体、页签和审批台一样 */
+:root{
+  --bg:#F6F6F3; --surface:#FFFFFF; --sunk:#EEEEE9; --fg:#1C2128; --line:#E1E1DA;
+  --accent:#2F5D9E; --accent-soft:#E6EDF7; --good:#1F7A57; --good-soft:#E2F2EA;
+  --bad:#B3402E; --bad-soft:#F8E7E3; --you:#6B3FA0; --you-soft:#F0E9F8;
+  --display:"Noto Serif SC","Songti SC","STSong",serif;
+  --body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121417; --surface:#1A1E23; --sunk:#16191D; --fg:#E6E8EB; --line:#2B3038;
+  --accent:#86ACE8; --accent-soft:#1C2A3E; --good:#5CC79A; --good-soft:#163026;
+  --bad:#EE8A78; --bad-soft:#3A201C; --you:#BBA2E8; --you-soft:#2A2240; color-scheme:dark}}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.75;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;padding-block:12px 64px;display:flex;flex-direction:column;gap:22px}
+[hidden]{display:none!important}
+h1,h2,h4{margin:0;line-height:1.4}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:flex;flex-direction:column;gap:10px}
+.title-row h1{font-family:var(--display);font-size:22px;font-weight:900}
+.tabs{display:flex;gap:4px;background:var(--sunk);border-radius:12px;padding:4px;overflow-x:auto}
+.tab{flex:1;min-width:max-content;border:0;background:none;border-radius:9px;padding:6px 12px;font-size:15px;display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap;color:inherit;text-decoration:none}
+.tab[aria-selected="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:700}
+
+.big{display:flex;flex-direction:column;gap:12px}
+.bigbtn{width:100%;border:0;border-radius:18px;padding:20px 18px;font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;min-height:72px}
+.b-rec{background:var(--you);color:var(--surface)}
+.b-rec.on{background:var(--bad)}
+.b-file{background:var(--fg);color:var(--bg)}
+.b-note{background:var(--surface);color:var(--fg);border:1.5px solid var(--line)}
+.clock{font-variant-numeric:tabular-nums}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.opt{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 16px;font-size:15px}
+.primary{border:0;background:var(--fg);color:var(--bg);border-radius:12px;padding:10px 20px;font-size:16px;font-weight:700}
+.say{background:var(--you-soft);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical;min-height:7em;line-height:1.6}
+
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec h2{font-family:var(--display);font-size:21px;font-weight:600}
+.item{background:var(--surface);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.item h4{font-size:15px;font-weight:600;line-height:1.5;word-break:break-all}
+.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.bar{height:8px;border-radius:999px;background:var(--sunk);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .2s}
+.ok{color:var(--good)} .err{color:var(--bad)}
+.tag{display:inline-block;font-size:12px;line-height:1.7;padding:0 8px;border-radius:999px;font-weight:500;white-space:nowrap}
+.t-you{background:var(--you-soft);color:var(--you)} .t-acc{background:var(--accent-soft);color:var(--accent)} .t-good{background:var(--good-soft);color:var(--good)}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:20px;text-align:center;font-size:15px}
+.notice{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 14px;font-size:15px}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="title-row"><h1>审批台</h1></div>
+    <nav class="tabs" role="tablist">
+      <a class="tab" role="tab" href="./" data-tab="today">复盘</a>
+      <a class="tab" role="tab" href="./" data-tab="think">我的思考</a>
+      <a class="tab" role="tab" href="./" data-tab="todos">待办</a>
+      <a class="tab" role="tab" href="upload" aria-selected="true">上传</a>
+    </nav>
+  </header>
+  <div id="notice" class="notice" hidden></div>
+
+  <section class="big">
+    <button class="bigbtn b-rec" id="rec">🎙 录一段</button>
+    <div class="row" id="recctl" hidden><button class="opt" id="recdrop">不要了</button></div>
+    <button class="bigbtn b-file" id="pick">选文件上传</button>
+    <button class="bigbtn b-note" id="jot">记一句话</button>
+    <div class="say" id="notebox" hidden>
+      <textarea id="note" placeholder="想到什么写什么"></textarea>
+      <div class="row"><button class="primary" id="notesave">存下来</button><button class="opt" id="notecancel">取消</button></div>
+    </div>
+  </section>
+
+  <section class="sec" id="jobsec" hidden><h2>正在上传</h2><div class="sec" id="jobs"></div></section>
+  <section class="sec"><h2>最近上传的</h2><div class="sec" id="recent"></div></section>
+</div>
+<input type="file" id="files" multiple hidden>
+<input type="file" id="audiofile" accept="audio/*" capture hidden>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const MAX = 2 * 1024 ** 3;
+  function el(tag, attrs, ...kids){
+    const n = document.createElement(tag);
+    if(attrs) for(const k in attrs){ const v = attrs[k]; if(v == null || v === false) continue; if(k === "class") n.className = v; else n.setAttribute(k, v); }
+    for(const k of kids.flat()){ if(k == null || k === false) continue; n.append(k instanceof Node ? k : document.createTextNode(String(k))); }
+    return n;
+  }
+  const notice = t => { $("notice").textContent = t || ""; $("notice").hidden = !t; };
+  const pad = n => String(n).padStart(2, "0");
+  const stamp = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + pad(d.getMinutes()); };
+  const size = b => b >= 1024 ** 3 ? (b / 1024 ** 3).toFixed(1) + " GB" : b >= 1024 ** 2 ? (b / 1024 ** 2).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+  const where = p => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "库的根目录";
+
+  // 页签：回审批台时打开点的那一页
+  document.querySelectorAll(".tab[data-tab]").forEach(a => a.addEventListener("click", () => { try{ localStorage.setItem("tab4", a.dataset.tab); }catch(e){} }));
+
+  // ---------- 上传：一个一个传，显示进度 ----------
+  const queue = []; let busy = false;
+  function enqueue(files){
+    for(const f of files){
+      const bar = el("i"), status = el("span", null, "等着传"), row = el("article", {class:"item"}, el("h4", null, f.name), el("div", {class:"bar"}, bar), el("div", {class:"line"}, status, el("span", null, size(f.size))));
+      $("jobs").prepend(row); $("jobsec").hidden = false;
+      const job = {file:f, bar, status};
+      if(f.size > MAX){ fail(job, "超过 2GB，传不了"); continue; }
+      if(!f.size){ fail(job, "空文件"); continue; }
+      queue.push(job);
+    }
+    pump();
+  }
+  function fail(job, msg){ job.status.textContent = "没传上：" + msg; job.status.className = "err"; }
+  async function pump(){
+    if(busy) return; busy = true;
+    while(queue.length) await send(queue.shift());
+    busy = false; loadRecent();
+  }
+  function send(job){
+    return new Promise(done => {
+      const x = new XMLHttpRequest();
+      x.open("POST", "api/upload");
+      x.setRequestHeader("X-File-Name", encodeURIComponent(job.file.name));
+      x.setRequestHeader("Content-Type", "application/octet-stream");
+      x.upload.onprogress = e => { if(e.lengthComputable){ const p = Math.round(e.loaded / e.total * 100); job.bar.style.width = p + "%"; job.status.textContent = "上传中 " + p + "%"; } };
+      x.onload = () => {
+        let r = {}; try{ r = JSON.parse(x.responseText); }catch(e){}
+        if(x.status === 200){ job.bar.style.width = "100%"; job.status.textContent = "✓ 放进了 " + r.path; job.status.className = "ok"; }
+        else fail(job, r.error || "出错了（" + x.status + "）");
+        done();
+      };
+      x.onerror = () => { fail(job, "连不上本地服务"); done(); };
+      x.send(job.file);
+    });
+  }
+  $("pick").onclick = () => $("files").click();
+  $("files").onchange = e => { enqueue([...e.target.files]); e.target.value = ""; };
+  $("audiofile").onchange = e => { enqueue([...e.target.files]); e.target.value = ""; };
+
+  // ---------- 录一段 ----------
+  let rec = null, drop = false, t0 = 0, tick = null;
+  const recBtn = $("rec");
+  const recLabel = () => { const s = Math.floor((Date.now() - t0) / 1000); recBtn.textContent = ""; recBtn.append("■ 停止并上传 ", el("span", {class:"clock"}, pad(Math.floor(s / 60)) + ":" + pad(s % 60))); };
+  async function startRec(){
+    // 没有录音接口（比如手机用 http 打开局域网地址时）就交给系统自带的录音或选文件
+    if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)){ $("audiofile").click(); return; }
+    let stream;
+    try{ stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+    catch(e){ notice("没拿到麦克风权限，可以改用「选文件上传」传手机里录好的。"); return; }
+    notice("");
+    const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm"].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+    const chunks = [], name = stamp() + " 录音";
+    rec = new MediaRecorder(stream, type ? {mimeType:type} : undefined); drop = false;
+    rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const mime = rec.mimeType || type || "audio/webm";
+      rec = null; clearInterval(tick); recBtn.classList.remove("on"); recBtn.textContent = "🎙 录一段"; $("recctl").hidden = true;
+      if(drop || !chunks.length) return;
+      const ext = /mp4|aac|m4a/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm";
+      enqueue([new File(chunks, name + "." + ext, {type:mime})]);
+    };
+    rec.start(1000); t0 = Date.now();
+    recBtn.classList.add("on"); recLabel(); tick = setInterval(recLabel, 500); $("recctl").hidden = false;
+  }
+  recBtn.onclick = () => { if(rec) rec.stop(); else startRec(); };
+  $("recdrop").onclick = () => { if(rec){ drop = true; rec.stop(); } };
+
+  // ---------- 记一句话 ----------
+  $("jot").onclick = () => { $("notebox").hidden = false; $("note").focus(); };
+  $("notecancel").onclick = () => { $("notebox").hidden = true; };
+  $("notesave").onclick = async () => {
+    const text = $("note").value.trim(); if(!text) return;
+    $("notesave").disabled = true;
+    try{
+      const r = await fetch("api/note", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text})});
+      const j = await r.json().catch(() => ({}));
+      if(!r.ok) throw new Error(j.error || "出错了（" + r.status + "）");
+      $("note").value = ""; $("notebox").hidden = true; notice("");
+      $("jobs").prepend(el("article", {class:"item"}, el("h4", null, j.name), el("div", {class:"line"}, el("span", {class:"ok"}, "✓ 存好了"))));
+      $("jobsec").hidden = false; loadRecent();
+    }catch(e){ notice("没存上：" + (e.message || "连不上本地服务")); }
+    finally{ $("notesave").disabled = false; }
+  };
+
+  // ---------- 最近上传的 ----------
+  const TAG = {"录音":"t-you", "文件":"t-acc", "随手记":"t-good"};
+  async function loadRecent(){
+    const box = $("recent");
+    try{
+      const r = await fetch("api/uploads", {cache:"no-store"}); if(!r.ok) throw new Error();
+      const list = (await r.json()).docs.map(d => d.data).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 20);
+      box.textContent = "";
+      if(!list.length){ box.append(el("div", {class:"empty"}, "还没有上传过东西。")); return; }
+      list.forEach(u => { const at = (u.at || "").replace("T", " ").slice(5, 16);
+        box.append(el("article", {class:"item"}, el("h4", null, u.name), el("div", {class:"line"}, el("span", {class:"tag " + (TAG[u.kind] || "t-acc")}, u.kind || "文件"), el("span", null, at), el("span", null, "放在 " + where(u.path || ""))))); });
+    }catch(e){ box.textContent = ""; box.append(el("div", {class:"empty"}, "本地服务没开。在库的根目录运行 python3 _系统/审批台/server.py 启动。")); }
+  }
+  window.addEventListener("beforeunload", e => { if(rec || busy){ e.preventDefault(); e.returnValue = ""; } });
+  loadRecent();
+})();
+</script>

@@ -1,0 +1,9 @@
+{
+  "id": "thinking-map",
+  "name": "我的思考图",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "在 Obsidian 里画和审批台一模一样的「我的思考」关系图和话题树，打开 我的思考/我的思考 关系图.thinkmap 就是。",
+  "author": "ai-second-brain",
+  "isDesktopOnly": false
+}

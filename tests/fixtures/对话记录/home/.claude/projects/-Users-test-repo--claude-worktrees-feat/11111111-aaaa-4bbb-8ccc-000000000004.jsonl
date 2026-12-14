@@ -1,0 +1,1 @@
+{"type": "user", "timestamp": "2026-12-01T10:20:00.000Z", "uuid": "u40", "cwd": "/Users/test/repo/.claude/worktrees/feat", "sessionId": "s1", "message": {"role": "user", "content": "工作树里的子会话，不该出现"}, "origin": {"kind": "human"}}

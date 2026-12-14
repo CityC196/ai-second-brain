@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "2026-12-01T10:10:00.000Z", "uuid": "u30", "cwd": "/Users/test/notes", "sessionId": "s1", "message": {"role": "user", "content": "你在无人值守模式下运行，没有人能回答问题。任务：整理文件"}, "origin": {"kind": "human"}}
+{"type": "assistant", "timestamp": "2026-12-01T10:11:00.000Z", "uuid": "a30", "cwd": "/Users/test/notes", "message": {"role": "assistant", "content": [{"type": "text", "text": "整理完了。DONE"}]}}

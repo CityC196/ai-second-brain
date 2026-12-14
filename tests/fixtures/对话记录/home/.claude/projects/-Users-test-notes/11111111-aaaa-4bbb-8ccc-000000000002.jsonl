@@ -1,0 +1,3 @@
+{"type": "user", "timestamp": "2026-12-01T10:00:00.000Z", "uuid": "u1", "cwd": "/Users/test/notes", "sessionId": "s1", "message": {"role": "user", "content": "帮我把周报整理一下"}, "origin": {"kind": "human"}}
+{"type": "user", "timestamp": "2026-12-01T11:00:00.000Z", "uuid": "u20", "cwd": "/Users/test/notes", "sessionId": "s1", "message": {"role": "user", "content": "分叉后的新问题"}, "origin": {"kind": "human"}}
+{"type": "assistant", "timestamp": "2026-12-01T11:01:00.000Z", "uuid": "a20", "cwd": "/Users/test/notes", "message": {"role": "assistant", "content": [{"type": "text", "text": "分叉后的回答。"}]}}

@@ -1,0 +1,6 @@
+{"sessionId": "abcd1234-0000-4000-8000-000000000000", "projectHash": "x", "startTime": "2026-12-01T10:30:00.000Z", "lastUpdated": "2026-12-01T10:40:00.000Z", "kind": "main"}
+{"id": "m1", "timestamp": "2026-12-01T10:30:00.000Z", "type": "user", "content": [{"text": "用 Gemini 查个问题"}]}
+{"id": "m2", "timestamp": "2026-12-01T10:31:00.000Z", "type": "gemini", "content": "查到了。", "toolCalls": [{"id": "t1", "name": "run_shell_command", "args": {"command": "git commit -m g"}, "status": "success"}, {"id": "t2", "name": "write_file", "args": {"file_path": "/Users/test/gem/结论.md", "content": "x"}, "status": "success"}]}
+{"id": "m3", "timestamp": "2026-12-01T10:35:00.000Z", "type": "user", "content": "这句后来撤回了"}
+{"$rewindTo": "m3"}
+{"$set": {"summary": "查问题"}}

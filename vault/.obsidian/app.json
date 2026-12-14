@@ -1,0 +1,10 @@
+{
+  "userIgnoreFilters": [
+    "_系统/缓存/",
+    "_系统/数据/",
+    "_系统/录音/音频/"
+  ],
+  "newFileLocation": "root",
+  "attachmentFolderPath": "./",
+  "alwaysUpdateLinks": true
+}

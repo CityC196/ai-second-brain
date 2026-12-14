@@ -1,0 +1,47 @@
+# 第二大脑的设置。安装向导会帮你填；以后想改直接改这里，下次运行时生效。
+
+[user]
+name = ""                # AI 怎么称呼你
+
+[agent]
+cli = "claude"           # 无人值守时用哪个命令行工具：claude / codex / grok / cursor / antigravity / gemini / qwen / kimi / codebuddy / copilot / opencode / custom（见 _系统/技能/setup/references/各工具.md）
+model = ""               # 留空用这个工具默认的模型
+light_model = ""         # 轻活（例如列录音清单）用的便宜模型，留空同上
+custom_command = []      # cli = "custom" 时用，例如 ["mycli", "-p", "{prompt}"]
+extra_args = []          # 每次额外加的参数
+timeout_minutes = 60     # 一件事最多跑多久
+
+[schedule]
+daily = "00:30"          # 每日整理几点跑
+weekly = "Sun 21:00"     # 周报：星期几（Mon Tue Wed Thu Fri Sat Sun）和几点
+
+[recording]
+sources = ["inbox"]      # 录音从哪来：inbox（录音收件箱）/ voice_memos（Mac 语音备忘录）/ plaud（录音笔，要你的 AI 工具装了它的 MCP）
+asr = "auto"             # 怎么转写：auto / funasr（本地，默认，能分说话人）/ funasr-qwen（本地两步法，更准、慢一倍）/ sensevoice（本地，快）/ dashscope（阿里云百炼）/ whisper（英文为主）/ none
+language = "zh"          # 主要语言
+keep_audio_days = 0      # 转写完的音频留几天，0 = 一直留着
+
+[dashboard]
+port = 8765
+lan = false              # true：同一个 Wi-Fi 下手机也能打开审批台和上传页
+assistant_name = "AI"    # 审批台上怎么称呼 AI
+
+[sort]
+fixed = []               # 你自己加的顶层文件夹，分拣时不动它们
+
+[features]
+read_later = true        # 每日整理时处理 阅读/稍后读.md 里的链接
+read_later_max = 10      # 一晚最多处理几个
+decisions_due = true     # 到了回看日期的决定，放进审批台「要问你的」
+morning_brief = true     # 每日整理最后写一页今天的晨报（每周/<本周>/日期 晨报.md）
+semantic_index = false   # 每晚更新本地语义检索索引（要先装 Ollama，见 search 技能）
+
+[coldstart]
+sources = []             # 冷启动时你同意读的地方：documents desktop downloads icloud cloud wechat qq wps obsidian feishu notes ai_chats kindle 全盘，或文件夹路径（由冷启动帮你填）
+exclude = []             # 不让 AI 读的文件夹
+redact_ids = true        # 转文字时隐去身份证号、银行卡号（密钥、密码一律隐去）
+max_file_mb = 50         # 比这大的文件不读
+done = ""                # 做完的日期；"跳过" = 你说先不做
+
+[snapshot]
+dir = ""                 # 快照历史放哪，留空 = ~/.ai-second-brain/历史/<库名>.git

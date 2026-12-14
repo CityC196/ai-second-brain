@@ -1,0 +1,95 @@
+/* 我的思考图：样式照搬审批台「我的思考」页，全部限定在 .tmap 里，不影响 Obsidian 别的地方。
+   选择器前面加 body，压过主题对标题、段落、列表的样式。 */
+body .tmap{
+  --bg:#F6F6F3; --surface:#FFFFFF; --sunk:#EEEEE9; --fg:#1C2128; --muted:#5E6670; --line:#E1E1DA;
+  --accent:#2F5D9E; --accent-soft:#E6EDF7; --good:#1F7A57; --good-soft:#E2F2EA;
+  --you:#6B3FA0; --you-soft:#F0E9F8; --gbg:#F4F4F2; --gbg2:#FCFCFB;
+  --display:"Noto Serif SC","Songti SC","STSong",serif;
+  --body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  color:var(--fg); font-family:var(--body); font-size:16px; line-height:1.75;
+}
+body.theme-dark .tmap{
+  --bg:#121417; --surface:#1A1E23; --sunk:#16191D; --fg:#E6E8EB; --muted:#A4ABB4; --line:#2B3038;
+  --accent:#86ACE8; --accent-soft:#1C2A3E; --good:#5CC79A; --good-soft:#163026; --you:#BBA2E8; --you-soft:#2A2240; --gbg:#121417; --gbg2:#1C2026;
+}
+.tmap-host{background:var(--background-primary)}
+body .tmap .wrap{max-width:1240px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:22px}
+body .tmap h2,body .tmap h4{margin:0;padding:0;border:0;line-height:1.4;color:var(--fg);letter-spacing:normal;text-wrap:balance}
+body .tmap p{margin:0}
+body .tmap ul{margin:0;padding-left:1.1em}
+body .tmap [role="button"]{cursor:pointer;user-select:none}
+body .tmap [role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body .tmap .muted,body .tmap .empty,body .tmap .glabel,body .tmap .tev .meta,body .tmap .ref .src,body .tmap .chip .why,body .tmap .path{color:var(--fg)}
+body .tmap .small{font-size:14px}
+body .tmap .empty{border:1px dashed var(--line);border-radius:14px;padding:20px;text-align:center;font-size:15px}
+body .tmap .tag{display:inline-block;font-size:12px;line-height:1.7;padding:0 8px;border-radius:999px;background:var(--sunk);font-weight:500;white-space:nowrap}
+body .tmap .t-acc{background:var(--accent-soft);color:var(--accent)}
+body .tmap .t-good{background:var(--good-soft);color:var(--good)}
+body .tmap .linkbtn{display:inline-block;color:var(--accent);font-size:14px;align-self:flex-start;text-align:left}
+body .tmap .linkbtn.inline{font-size:13px;display:inline}
+
+/* 关系图 */
+body .tmap .thinkhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+body .tmap .thinkhead h2{font-family:var(--display);font-size:22px;font-weight:600}
+body .tmap .gbox{display:flex;flex-direction:column;gap:12px}
+body .tmap .gwrap{background:var(--gbg);border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -18px rgba(0,0,0,.18)}
+body .tmap .gcanvas{display:block;touch-action:none;cursor:grab}
+body .tmap .glegend{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body .tmap .gchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 14px;font-size:14px;line-height:1.75}
+body .tmap .gchip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+body .tmap .gchip .gcount{font-variant-numeric:tabular-nums;font-weight:700}
+body .tmap .gchip .garrow{font-weight:700}
+body .tmap .gchip:hover{border-color:var(--fg)}
+body .tmap .gchip.ghost{margin-left:auto}
+
+/* 树 */
+body .tmap .treehead{display:flex;flex-direction:column;gap:4px}
+body .tmap .treehead h2{font-family:var(--display);font-size:22px;font-weight:600}
+body .tmap .conn{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+body .tmap .chips{display:flex;flex-wrap:wrap;gap:8px}
+body .tmap .chip{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 12px;font-size:14px;text-align:left;display:flex;flex-direction:column;gap:2px;max-width:100%}
+body .tmap .chip:hover{border-color:var(--accent)}
+body .tmap .chip .why{font-size:12px}
+body .tmap .chip.mini{padding:2px 10px;font-size:13px;flex-direction:row;border-radius:999px}
+body .tmap .treebox{background:var(--sunk);border-radius:18px;overflow:auto;max-height:76vh}
+body .tmap .treestage{position:relative}
+body .tmap .treelines{position:absolute;left:0;top:0;pointer-events:none}
+body .tmap .tl{fill:none;stroke:var(--muted);stroke-width:1.3;opacity:.4}
+body .tmap .tcard{width:300px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+body .tmap .treestage .tcard{position:absolute;cursor:pointer}
+body .tmap .treestage .tcard:hover,body .tmap .treestage .tcard:focus-visible{border-color:var(--accent);outline:none}
+body .tmap .tcard.open{border:2px solid var(--accent)}
+body .tmap .tcard.root{border:2px solid var(--fg)}
+body .tmap .tq{font-size:16px;font-weight:700;line-height:1.5;word-break:break-word}
+body .tmap .tcard.root .tq{font-size:17px}
+body .tmap .tview{font-size:15px;line-height:1.6;word-break:break-word}
+body .tmap .tcross{font-size:14px;font-weight:500;color:#A8452F}
+body .tmap .treemeasure{position:absolute;left:-9999px;top:0;visibility:hidden}
+
+/* 问题面板：盖在整个窗口上，从右边出来 */
+body .tmap-overlay{position:fixed;inset:0;z-index:var(--layer-modal,50)}
+body .tmap .scrim{position:absolute;inset:0;background:rgba(0,0,0,.18);display:flex;justify-content:flex-end}
+body .tmap .panel{background:var(--bg);width:min(560px,100%);height:100%;overflow:auto;box-sizing:border-box;padding:16px 18px 32px;display:flex;flex-direction:column;gap:16px;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+body .tmap .pnav{display:flex;justify-content:space-between;align-items:center;gap:12px}
+body .tmap .path{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font-size:14px}
+body .tmap .qtitle{font-family:var(--display);font-size:24px;font-weight:600;line-height:1.45}
+body .tmap .nowans{background:var(--you-soft);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+body .tmap .nowans .lab,body .tmap .glabel{font-size:13px;font-weight:700;letter-spacing:.04em}
+body .tmap .nowans .lab{color:var(--you)}
+body .tmap .nowans .txt{font-size:16px;font-weight:500;line-height:1.6}
+body .tmap .tline{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--you-soft);margin-left:6px}
+body .tmap .tev{position:relative;padding:0 0 14px 18px;display:flex;flex-direction:column;gap:2px}
+body .tmap .tev::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--you)}
+body .tmap .tev .when{font-size:13px;color:var(--you);font-weight:700}
+body .tmap .tev .v{font-size:15px}
+body .tmap .tev .meta{font-size:13px}
+body .tmap .ref{background:var(--surface);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+body .tmap .ref .c{font-size:15px}
+body .tmap .ref .ctx{font-size:14px;margin:0;line-height:1.6}
+body .tmap .ref .src{font-size:13px}
+body .tmap .quote{border-left:3px solid var(--line);padding:2px 0 2px 12px;font-size:14px;line-height:1.75;display:flex;flex-direction:column;gap:6px}
+body .tmap .quote .qsrc{font-size:13px}
+body .tmap .relpair{background:var(--surface);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+body .tmap .relq{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+body .tmap .relx{font-size:16px;font-weight:700}
+body .tmap .relwhy{font-size:15px}
