@@ -13,6 +13,7 @@
 import datetime
 import json
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -140,7 +141,7 @@ def page(path, topic):
             # 每个人一节「<真名>怎么说」，按出现顺序
             "voices": [{"who": k[:-3], "items": base(k)} for k in secs if k.endswith("怎么说") and base(k)],
             "open": g("还没想清楚的")["lines"],
-            "file": os.path.relpath(path, ROOT)}
+            "file": Path(os.path.relpath(path, ROOT)).as_posix()}
 
 
 def write_links(pages, byid, boards):

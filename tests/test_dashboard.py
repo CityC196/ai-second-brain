@@ -302,7 +302,8 @@ class TokenTest(TempVault):
         self.assertEqual(t1, t2)
         self.assertGreaterEqual(len(t1), 16)
         path = self.root / "_系统/数据/.token"
-        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        if os.name != "nt":  # Windows 没有 Unix 权限位
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
 
 
 def run_tool(root, script, *args, stdin=None):
@@ -501,7 +502,7 @@ class CliTest(TempVault):
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             lines = []
-            deadline = time.time() + 10
+            deadline = time.time() + 60  # CI 机器上首次启动可能要十几秒
             while time.time() < deadline:
                 line = p.stdout.readline()
                 if not line:

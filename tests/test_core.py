@@ -55,7 +55,7 @@ class TestConfig(Base):
 
     def test_week_dir(self):
         g = self.mod("公共")
-        self.assertTrue(str(g.week_dir(dt.date(2026, 12, 11))).endswith("每周/2026-12-07_12-13"))
+        self.assertTrue(g.week_dir(dt.date(2026, 12, 11)).as_posix().endswith("每周/2026-12-07_12-13"))
 
 
 @unittest.skipUnless(HAS_GIT, "没装 git")
